@@ -1,26 +1,93 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-display: var(--font-fredoka), ui-rounded, system-ui, sans-serif;
+  --font-sans: var(--font-nunito), ui-rounded, system-ui, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+@theme {
+  --color-cream: #fff7ec;
+  --color-cream-deep: #fbe9d3;
+  --color-cocoa: #4a3a35;
+  --color-cocoa-soft: #8a746b;
+  --color-peach: #ffc8a8;
+  --color-peach-deep: #f2946c;
+  --color-butter: #ffe8a3;
+  --color-mint: #bde7d3;
+  --color-lavender: #d9ccf5;
+  --color-rose: #f9c5d1;
+  --color-berry: #d9576f;
+
+  --shadow-soft: 0 4px 0 rgb(74 58 53 / 0.07), 0 14px 28px -10px rgb(150 90 60 / 0.28);
+  --shadow-press: 0 2px 0 rgb(74 58 53 / 0.12);
+}
+
+html {
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--color-cream);
+  background-image: radial-gradient(rgb(242 148 108 / 0.13) 1.2px, transparent 1.2px);
+  background-size: 22px 22px;
+  color: var(--color-cocoa);
+}
+
+@layer components {
+  .card {
+    @apply rounded-3xl bg-white/85 p-5 shadow-soft ring-1 ring-cocoa/5 backdrop-blur-sm;
+  }
+
+  /* Retro TV: chunky pastel frame + glowing screen with scanlines */
+  .tv {
+    @apply relative rounded-[2rem] p-3 pb-9 shadow-soft;
+  }
+  .tv-screen {
+    @apply relative overflow-hidden rounded-[1.4rem] bg-cream p-5 ring-4 ring-cocoa/10;
+  }
+  .tv-screen::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: repeating-linear-gradient(to bottom, rgb(74 58 53 / 0.035) 0 2px, transparent 2px 4px);
+  }
+  .tv-knobs {
+    @apply absolute right-5 bottom-2.5 flex gap-2;
+  }
+  .tv-knobs > span {
+    @apply block size-4 rounded-full bg-white/70 ring-2 ring-cocoa/15;
+  }
+
+  .btn {
+    @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl px-5 font-display text-lg font-medium
+      transition-all duration-150 select-none active:translate-y-0.5 disabled:opacity-60 disabled:active:translate-y-0;
+  }
+  /* use as "btn btn-primary" / "btn btn-soft" */
+  .btn-primary {
+    @apply bg-peach-deep text-white shadow-[0_4px_0_#c86f4b] active:shadow-[0_1px_0_#c86f4b];
+  }
+  .btn-soft {
+    @apply bg-white text-cocoa shadow-[0_4px_0_rgb(74_58_53/0.12)] ring-1 ring-cocoa/10 active:shadow-press;
+  }
+
+  .input {
+    @apply min-h-12 w-full rounded-2xl border-2 border-cream-deep bg-white px-4 text-lg text-cocoa
+      placeholder:text-cocoa-soft/60 outline-none transition focus:border-peach-deep focus:ring-4 focus:ring-peach/40;
+  }
+  .label {
+    @apply mb-1.5 block font-display text-base text-cocoa;
+  }
+}
+
+@keyframes wiggle {
+  0%, 100% { transform: rotate(-4deg); }
+  50% { transform: rotate(4deg); }
+}
+.animate-wiggle {
+  animation: wiggle 2.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-wiggle { animation: none; }
 }
