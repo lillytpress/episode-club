@@ -18,7 +18,17 @@ await db.exec(`
 // A user who signed up BEFORE the migrations ran (no trigger yet) — the onboarding-loop bug.
 const EARLY = "eeeeeeee-0000-4000-8000-000000000009";
 await db.exec(`insert into auth.users values ('${EARLY}', 'early@x')`);
-for (const f of migrations) await db.exec(readFileSync(new URL(f, dir), "utf8"));
+for (const f of migrations) {
+  if (f.startsWith("0005")) {
+    await db.exec(`
+      insert into public.shows (tmdb_id, name) values (1399, 'Seed Show');
+      insert into public.seasons (tmdb_id, season_number) values (1399, 1);
+      insert into public.episodes (tmdb_id, season_number, episode_number) values (1399, 1, 1), (1399, 1, 2);
+      insert into public.episode_watches (user_id, tmdb_id, season_number, episode_number, rating, review)
+        values ('${EARLY}', 1399, 1, 1, 5, 'Old review'), ('${EARLY}', 1399, 1, 2, null, null);`);
+  }
+  await db.exec(readFileSync(new URL(f, dir), "utf8"));
+}
 
 const A = "aaaaaaaa-0000-4000-8000-000000000001", B = "bbbbbbbb-0000-4000-8000-000000000002", C = "cccccccc-0000-4000-8000-000000000003";
 await db.exec(`insert into auth.users values ('${A}','a@x'),('${B}','b@x'),('${C}','c@x')`);
@@ -33,6 +43,11 @@ async function as(uid, sql) {
 function check(name, ok, detail) { if (ok) pass++; else fail++; console.log(`${ok ? "✅" : "❌"} ${name}${ok ? "" : "  →  " + JSON.stringify(detail)}`); }
 
 let r;
+// 0005 migrated the rated watch seeded above (checked now, before the EARLY profile reset below).
+r = await db.query(`select rating, review from public.episode_reviews where user_id = '${EARLY}' and tmdb_id = 1399`);
+check("0005 carries 0004 ratings/reviews over (and skips blank ones)", r.rows.length === 1 && r.rows[0].rating === 5 && r.rows[0].review === "Old review", r.rows);
+r = await db.query(`select count(*)::int n from public.episode_watches where user_id = '${EARLY}'`);
+check("0005 keeps every watch", r.rows[0].n === 2, r.rows);
 r = await db.query("select count(*)::int n from public.profiles"); check("trigger + backfill create 4 profiles", r.rows[0].n === 4, r.rows);
 await db.exec(`delete from public.profiles where id='${EARLY}'`);
 r = await as(EARLY, `select public.ensure_profile()`); check("ensure_profile recreates a missing profile", !r.error, r);
@@ -91,6 +106,76 @@ r = await as(B, `insert into public.club_shows (club_id, tmdb_id, added_by) valu
 r = await as(C, `insert into public.club_shows (club_id, tmdb_id, added_by) values ('${club2.id}', 95396, '${C}')`); check("non-member cannot add show", !!r.error, r);
 r = await as(B, `select s.name from public.club_shows cs join public.shows s using (tmdb_id) where cs.club_id = '${club2.id}'`); check("member sees club's shows", r.rows?.[0]?.name === "Severance", r);
 r = await as(C, `select * from public.club_shows`); check("non-member sees no club shows", r.rows?.length === 0, r);
+
+// ── 0004 + 0005 episode watches, club progress, gated reviews ─
+// club2 = A + B, watching 95396 (Severance). C is in no club with them.
+const LOG = (s, e, watched, rating, review) =>
+  `select public.log_episode(95396, ${s}, ${e}, ${watched}, ${rating ?? "null"}::smallint, ${review == null ? "null" : `'${review}'`})`;
+const REVIEWS = `select user_id, season_number, episode_number, rating, review from public.episode_reviews where tmdb_id = 95396 order by user_id`;
+const HIDDEN = (club) => `select * from public.club_hidden_review_counts('${club}', 95396)`;
+
+r = await as(A, LOG(1, 1, true, 4, "Loved it")); check("A logs S1E1 with a rating + review", !r.error, r);
+r = await as(A, LOG(1, 1, true, 4, "Loved it, again")); check("re-logging updates in place", !r.error, r);
+r = await as(A, `select count(*)::int n from public.episode_reviews where user_id = '${A}'`); check("still one review row", r.rows?.[0]?.n === 1, r);
+r = await as(A, REVIEWS); check("A reads own review", r.rows?.[0]?.review === "Loved it, again", r);
+r = await as(A, LOG(1, 1, true, 6, null)); check("rating must be 1–5", !!r.error, r);
+r = await as(A, LOG(1, 9, true, null, null)); check("can't log an episode that doesn't exist", !!r.error, r);
+r = await as(A, `insert into public.episode_reviews (user_id, tmdb_id, season_number, episode_number, rating) values ('${A}', 95396, 1, 2, 3)`);
+check("can't review an episode you haven't watched", !!r.error, r);
+r = await as(B, `insert into public.episode_watches (user_id, tmdb_id, season_number, episode_number) values ('${A}', 95396, 1, 2)`);
+check("B cannot log as A", !!r.error, r);
+
+r = await as(B, `select user_id from public.episode_watches where tmdb_id = 95396`); check("clubmate B sees A's progress", r.rows?.length === 1 && r.rows[0].user_id === A, r);
+r = await as(C, `select * from public.episode_watches where tmdb_id = 95396`); check("non-clubmate C sees no progress", r.rows?.length === 0, r);
+r = await as(B, REVIEWS); check("B can't receive A's review before watching S1E1", r.rows?.length === 0, r);
+r = await as(B, HIDDEN(club2.id)); check("B is told 1 review is hidden on S1E1", r.rows?.length === 1 && r.rows[0].season_number === 1 && r.rows[0].episode_number === 1 && r.rows[0].hidden === 1, r);
+r = await as(C, HIDDEN(club2.id)); check("non-member gets no hidden counts", r.rows?.length === 0, r);
+
+r = await as(B, LOG(1, 2, true, null, null)); check("B logs S1E2", !r.error, r);
+r = await as(B, REVIEWS); check("watching a different episode doesn't unlock S1E1", r.rows?.length === 0, r);
+r = await as(B, LOG(1, 1, true, null, null)); check("B logs S1E1 (no review)", !r.error, r);
+r = await as(B, REVIEWS); check("B now receives A's S1E1 review", r.rows?.length === 1 && r.rows[0].user_id === A && r.rows[0].rating === 4, r);
+r = await as(B, HIDDEN(club2.id)); check("nothing hidden for B any more", r.rows?.length === 0, r);
+r = await as(C, REVIEWS); check("C still can't read A's review", r.rows?.length === 0, r);
+r = await as(B, `update public.episode_reviews set rating = 1 returning user_id`); check("B cannot edit A's review", r.rows?.length === 0, r);
+r = await as(B, `delete from public.episode_reviews returning user_id`); check("B cannot delete A's review", r.rows?.length === 0, r);
+r = await as(B, `delete from public.episode_watches where user_id = '${A}' returning user_id`); check("B cannot delete A's watches", r.rows?.length === 0, r);
+r = await as(null, `select * from public.episode_watches`); check("anon cannot read watches", !!r.error, r);
+r = await as(null, `select * from public.episode_reviews`); check("anon cannot read reviews", !!r.error, r);
+r = await as(null, LOG(1, 1, true, null, null)); check("anon cannot log", !!r.error, r);
+
+r = await as(B, LOG(1, 1, false, null, null)); check("B unmarks S1E1", !r.error, r);
+r = await as(B, REVIEWS); check("…and A's review locks again", r.rows?.length === 0, r);
+r = await as(A, LOG(1, 1, true, null, "")); check("A clears rating + review but stays watched", !r.error, r);
+r = await as(A, `select (select count(*) from public.episode_reviews where user_id = '${A}')::int reviews, (select count(*) from public.episode_watches where user_id = '${A}')::int watches`);
+check("blank review deletes the review row, keeps the watch", r.rows?.[0]?.reviews === 0 && r.rows[0].watches === 1, r);
+r = await as(B, `select public.can_listen_to_club_topic('club:${club2.id}:show:95396') ok`); check("member may listen to their club's show channel", r.rows?.[0]?.ok === true, r);
+r = await as(C, `select public.can_listen_to_club_topic('club:${club2.id}:show:95396') ok`); check("non-member may not", r.rows?.[0]?.ok === false, r);
+r = await as(B, `select public.can_listen_to_club_topic('club:not-a-uuid:show:1') ok`); check("malformed topic is refused", r.rows?.[0]?.ok === false, r);
+r = await as(A, LOG(1, 1, true, 3, null)); await as(A, LOG(1, 1, false, null, null));
+r = await as(A, `select count(*)::int n from public.episode_reviews where user_id = '${A}'`); check("unmarking deletes your review too", r.rows?.[0]?.n === 0, r);
+
+// ── 0006 taste data for the AI + saved recommendations ───────
+await as(A, LOG(1, 2, true, 5, "Shared ep"));     // A and B have both logged S1E2 → unlocked for the club
+await as(A, LOG(1, 1, true, 2, "Secret twist"));  // only A has logged S1E1 → locked for B
+await as(B, LOG(1, 2, true, 4, null));
+r = await as(B, `select public.club_taste_data('${club2.id}') d`);
+const taste = r.rows?.[0]?.d;
+check("taste data lists both members", taste?.members?.length === 2, r);
+const sev = taste?.shows?.find((x) => x.tmdb_id === 95396);
+const aStats = sev?.members?.find((m) => m.id === A);
+check("per-show averages, not per-episode ratings", Number(aStats?.avg_rating) === 3.5 && aStats?.episodes_rated === 2 && aStats?.episodes_watched === 2, sev);
+const texts = (taste?.snippets ?? []).map((x) => x.text);
+check("snippets include reviews everyone has unlocked", texts.includes("Shared ep"), taste?.snippets);
+check("snippets never include locked reviews", !texts.includes("Secret twist"), taste?.snippets);
+r = await as(C, `select public.club_taste_data('${club2.id}') d`); check("non-member gets no taste data", r.rows?.[0]?.d === null, r);
+r = await as(null, `select public.club_taste_data('${club2.id}')`); check("anon cannot call taste data", !!r.error, r);
+
+r = await as(B, `insert into public.club_recommendations (club_id, result, model) values ('${club2.id}', '{}', 'fake')`); check("members cannot write AI results", !!r.error, r);
+r = await as("service", `insert into public.club_recommendations (club_id, result, model) values ('${club2.id}', '{"summary":"x"}', 'claude-haiku-5-5')`); check("server writes AI results", !r.error, r);
+r = await as(B, `select model from public.club_recommendations`); check("members read their club's result", r.rows?.[0]?.model === "claude-haiku-5-5", r);
+r = await as(C, `select * from public.club_recommendations`); check("non-members can't", r.rows?.length === 0, r);
+r = await as(B, `update public.club_recommendations set result = '{}' returning club_id`); check("members cannot edit AI results", !!r.error || r.rows?.length === 0, r);
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

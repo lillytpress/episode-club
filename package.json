@@ -9,15 +9,17 @@
     "lint": "eslint",
     "test:db": "node supabase/tests/rls.test.mjs",
     "typecheck": "tsc --noEmit",
-    "test:unit": "node --test src/lib/tmdb-map.test.ts"
+    "test:unit": "node --test src/lib/tmdb-map.test.ts src/lib/progress.test.ts src/lib/watch-next.test.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.6.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.119.0",
     "next": "^16.4.5",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "server-only": "^0.0.1"
+    "server-only": "^0.0.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.15",

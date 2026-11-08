@@ -6,7 +6,7 @@ import { Icon, type IconName } from "./Icon";
 import { Avatar } from "./Avatar";
 
 const TABS: { href: string; label: string; icon: IconName; match: (p: string) => boolean }[] = [
-  { href: "/clubs", label: "Clubs", icon: "tv", match: (p) => p.startsWith("/clubs") },
+  { href: "/clubs", label: "Clubs", icon: "tv", match: (p) => p.startsWith("/clubs") || p.startsWith("/shows") },
   { href: "/join", label: "Join", icon: "ticket", match: (p) => p.startsWith("/join") },
   { href: "/profile", label: "Me", icon: "user", match: (p) => p.startsWith("/profile") },
 ];

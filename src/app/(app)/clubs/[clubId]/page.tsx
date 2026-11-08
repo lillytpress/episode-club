@@ -7,6 +7,7 @@ import { Icon } from "@/components/Icon";
 import { Avatar } from "@/components/Avatar";
 import { Notice } from "@/components/FormError";
 import { BackLink, SectionHeader } from "@/components/SectionHeader";
+import { WatchNext, type SavedWatchNext } from "@/components/WatchNext";
 
 type Member = {
   user_id: string;
@@ -58,6 +59,14 @@ export default async function ClubHomePage({
     .order("added_at", { ascending: false })
     .returns<ClubShow[]>();
   const shows = showRows ?? [];
+
+  // Saved AI picks (RLS: members only). Generated on demand via the Refresh button, never on page load.
+  const { data: savedPicks } = await supabase
+    .from("club_recommendations")
+    .select("result, model, generated_at")
+    .eq("club_id", club.id)
+    .maybeSingle<SavedWatchNext>();
+  const renderedAt = new Date().getTime(); // for "updated 3 hr ago"; the client takes over after a refresh
 
   const members = [...club.club_members].sort((a, b) => (a.role === "owner" ? -1 : b.role === "owner" ? 1 : 0));
 
@@ -111,17 +120,36 @@ export default async function ClubHomePage({
             {shows.map(({ tmdb_id, shows: show }) =>
               show ? (
                 <li key={tmdb_id} className="group">
-                  <Poster path={show.poster_path} title={show.name} />
-                  <p className="mt-2.5 line-clamp-2 text-sm font-semibold leading-snug">{show.name}</p>
-                  <p className="text-xs text-muted">
-                    {show.number_of_seasons} {show.number_of_seasons === 1 ? "season" : "seasons"} · {show.number_of_episodes} eps
-                  </p>
+                  <Link href={`/shows/${tmdb_id}?club=${club.id}`} className="block rounded-lg outline-none">
+                    <Poster path={show.poster_path} title={show.name} />
+                    <p className="mt-2.5 line-clamp-2 text-sm font-semibold leading-snug">{show.name}</p>
+                    <p className="text-xs text-muted">
+                      {show.number_of_seasons} {show.number_of_seasons === 1 ? "season" : "seasons"} · {show.number_of_episodes} eps
+                    </p>
+                  </Link>
                 </li>
               ) : null,
             )}
           </ul>
         )}
       </section>
+
+      {shows.length > 0 && (
+        <section className="mt-10">
+          <SectionHeader eyebrow="Coming attractions" icon="popcorn" title="What should we watch next?" />
+          <WatchNext
+            clubId={club.id}
+            initial={savedPicks ?? null}
+            members={club.club_members.map((m) => ({
+              id: m.user_id,
+              name: m.profiles?.display_name ?? "New friend",
+              avatar: m.profiles?.avatar_emoji ?? null,
+            }))}
+            onBill={shows.map((s) => s.tmdb_id)}
+            now={renderedAt}
+          />
+        </section>
+      )}
 
       <section className="mt-10">
         <SectionHeader eyebrow="Coming up" icon="ticket" title="Invite friends" />

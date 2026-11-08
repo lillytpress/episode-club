@@ -205,3 +205,35 @@ body::after {
   .leader-num:nth-child(1) { opacity: 1; }
   .group:hover .poster-lift, .group:focus-within .poster-lift { transform: none; }
 }
+
+/* Bottom sheet (<dialog class="sheet">): slides up over a dimmed room */
+.sheet {
+  max-height: 100dvh;
+  transition: translate 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), overlay 0.28s allow-discrete, display 0.28s allow-discrete;
+  translate: 0 100%;
+}
+.sheet[open] {
+  translate: 0 0;
+}
+@starting-style {
+  .sheet[open] { translate: 0 100%; }
+}
+.sheet::backdrop {
+  background: rgb(0 0 0 / 0);
+  backdrop-filter: blur(0);
+  transition: background 0.28s, backdrop-filter 0.28s, overlay 0.28s allow-discrete, display 0.28s allow-discrete;
+}
+.sheet[open]::backdrop {
+  background: rgb(0 0 0 / 0.6);
+  backdrop-filter: blur(2px);
+}
+@starting-style {
+  .sheet[open]::backdrop { background: rgb(0 0 0 / 0); backdrop-filter: blur(0); }
+}
+/* Keep the page behind the sheet from scrolling */
+html:has(dialog[open]) {
+  overflow: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sheet, .sheet::backdrop { transition: none; }
+}
