@@ -17,7 +17,7 @@ export function PasswordFields({ label = "Password" }: { label?: string }) {
           className="input"
           aria-describedby="password-hint"
         />
-        <p id="password-hint" className="mt-1 text-sm text-cocoa-soft">At least {PASSWORD_MIN} characters. You&apos;ll use it to log in.</p>
+        <p id="password-hint" className="mt-1 text-sm text-muted">At least {PASSWORD_MIN} characters. You&apos;ll use it to log in.</p>
       </div>
       <div>
         <label htmlFor="password_confirm" className="label">Type it again</label>

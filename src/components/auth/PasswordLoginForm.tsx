@@ -57,7 +57,7 @@ export function PasswordLoginForm({ next }: { next: string }) {
       <div>
         <div className="flex items-baseline justify-between">
           <label htmlFor="login-password" className="label">Password</label>
-          <Link href="/forgot-password" className="text-sm font-semibold text-peach-deep">Forgot password?</Link>
+          <Link href="/forgot-password" className="mb-1.5 text-sm font-semibold text-amber hover:underline">Forgot password?</Link>
         </div>
         <input
           id="login-password"
@@ -71,11 +71,11 @@ export function PasswordLoginForm({ next }: { next: string }) {
       </div>
       <FormError message={error} />
       <button type="submit" className="btn btn-primary w-full" disabled={pending}>
-        {pending ? "Logging in…" : "Log in 🍿"}
+        {pending ? "Dimming the lights…" : "Log in 🍿"}
       </button>
-      <p className="text-center text-sm text-cocoa-soft">
+      <p className="text-center text-sm text-muted">
         First time logging in?{" "}
-        <Link href="/create-password" className="font-semibold text-peach-deep underline">Create your password</Link>
+        <Link href="/create-password" className="link">Create your password</Link>
       </p>
     </form>
   );

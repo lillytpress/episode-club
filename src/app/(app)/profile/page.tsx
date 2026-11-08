@@ -1,21 +1,40 @@
 import Link from "next/link";
 import { requireProfile } from "@/lib/supabase/server";
 import { ProfileForm } from "@/components/ProfileForm";
+import { Notice } from "@/components/FormError";
+import { Icon } from "@/components/Icon";
+import { Avatar } from "@/components/Avatar";
+import { findAvatar } from "@/lib/avatars";
 
 export default async function ProfilePage({ searchParams }: { searchParams: Promise<{ password?: string }> }) {
   const { password } = await searchParams;
   const { profile, email } = await requireProfile();
+  const character = findAvatar(profile.avatar_emoji);
 
   return (
     <>
-      <header className="mb-5 text-center">
-        <p className="text-6xl">{profile.avatar_emoji}</p>
-        <h1 className="mt-2 font-display text-3xl font-semibold">{profile.display_name}</h1>
-        {email && <p className="text-sm text-cocoa-soft">{email}</p>}
+      <header className="glow mb-6 text-center">
+        <Avatar
+          value={profile.avatar_emoji}
+          className="mx-auto size-24 ring-2 ring-amber/60 shadow-[0_0_30px_-6px_rgb(242_181_68/0.6)]"
+          emojiSize="text-5xl"
+        />
+        <p className="eyebrow mt-4">Starring</p>
+        <h1 className="display mt-1 text-5xl">{profile.display_name}</h1>
+        {character && (
+          <p className="mt-1 text-sm text-muted">
+            as <span className="text-cream">{character.character}</span> · {character.show}
+          </p>
+        )}
+        {email && <p className="mt-1 text-xs text-muted/80">{email}</p>}
       </header>
 
       {password === "saved" && (
-        <p role="status" className="mb-4 rounded-2xl bg-mint/80 px-4 py-3 text-center font-semibold">🔑 Password saved!</p>
+        <div className="mb-4">
+          <Notice>
+            <Icon name="check" className="size-4" /> Password saved
+          </Notice>
+        </div>
       )}
 
       <section className="card">
@@ -24,17 +43,23 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
           defaultName={profile.display_name}
           defaultEmoji={profile.avatar_emoji}
           submitLabel="Save changes"
+          autoSaveAvatar
         />
       </section>
 
-      <Link href="/set-password" className="btn btn-soft mt-6 w-full">🔑 Change password</Link>
+      <div className="mt-6 grid gap-3">
+        <Link href="/set-password" className="btn btn-soft w-full">
+          <Icon name="key" /> Change password
+        </Link>
+        <form action="/auth/signout" method="post">
+          <button type="submit" className="btn btn-soft w-full text-seat-bright">
+            <Icon name="logout" /> Sign out
+          </button>
+        </form>
+      </div>
 
-      <form action="/auth/signout" method="post" className="mt-3">
-        <button type="submit" className="btn btn-soft w-full">Sign out 👋</button>
-      </form>
-
-      <p className="mt-6 text-center text-sm">
-        <Link href="/about" className="text-cocoa-soft underline">About &amp; credits</Link>
+      <p className="mt-8 text-center text-sm">
+        <Link href="/about" className="text-muted underline underline-offset-4">About &amp; credits</Link>
       </p>
     </>
   );

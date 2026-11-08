@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { AVATAR_EMOJIS, isAllowedEmoji } from "@/lib/emoji";
+import { isAvatarId } from "@/lib/avatars";
 import { safeNext } from "@/lib/safe-next";
 import { passwordProblem, passwordUpdateMessage } from "@/lib/password";
 
@@ -40,8 +40,8 @@ async function saveProfileInner(_prev: FormState, formData: FormData): Promise<F
   if (displayName.length < 1 || displayName.length > 30) {
     return { error: "Pick a name between 1 and 30 characters." };
   }
-  if (!isAllowedEmoji(AVATAR_EMOJIS, avatarEmoji)) {
-    return { error: "Pick an emoji avatar." };
+  if (!isAvatarId(avatarEmoji)) {
+    return { error: "Pick a character for your avatar." };
   }
   if (withPassword) {
     const problem = passwordProblem(password, confirm);
@@ -83,6 +83,32 @@ async function saveProfileInner(_prev: FormState, formData: FormData): Promise<F
 
   revalidatePath("/", "layout");
   redirect(next);
+}
+
+export type AvatarResult = { ok: true } | { ok: false; error: string };
+
+/** Saves only the avatar, the moment a character is tapped on the profile page. */
+export async function saveAvatar(avatarId: string): Promise<AvatarResult> {
+  if (!isAvatarId(avatarId)) return { ok: false, error: "Pick a character for your avatar." };
+
+  const supabase = await createClient();
+  const { data: claims } = await supabase.auth.getClaims();
+  const userId = claims?.claims?.sub;
+  if (!userId) return { ok: false, error: "You're signed out. Log in again to change your avatar." };
+
+  const { data: updated, error } = await supabase
+    .from("profiles")
+    .update({ avatar_emoji: avatarId })
+    .eq("id", userId)
+    .select("id");
+  if (error || !updated?.length) {
+    console.error("[saveAvatar] update failed:", error ?? "matched 0 rows");
+    return { ok: false, error: "Couldn't save your avatar. Try again?" };
+  }
+
+  // Re-render every page (headers, member lists, the nav) with the new face.
+  revalidatePath("/", "layout");
+  return { ok: true };
 }
 
 /** Used by /set-password: after "Forgot password?", or to change it from the profile page. */

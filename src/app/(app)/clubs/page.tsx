@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { requireProfile } from "@/lib/supabase/server";
-
-const FRAME_COLORS = ["bg-peach", "bg-mint", "bg-lavender", "bg-butter", "bg-rose"];
+import { Icon } from "@/components/Icon";
+import { SectionHeader } from "@/components/SectionHeader";
+import { Avatar } from "@/components/Avatar";
 
 type ClubRow = { id: string; name: string; emoji: string; club_members: { count: number }[] };
 
@@ -17,39 +18,44 @@ export default async function ClubsPage() {
 
   return (
     <>
-      <header className="mb-6 flex items-center gap-3">
-        <span className="flex size-12 items-center justify-center rounded-2xl bg-white text-3xl shadow-soft">
-          {profile.avatar_emoji}
-        </span>
-        <div>
-          <p className="text-sm text-cocoa-soft">Welcome back,</p>
-          <h1 className="font-display text-2xl font-semibold leading-tight">{profile.display_name}</h1>
+      <header className="mb-8 flex items-center gap-3">
+        <Avatar value={profile.avatar_emoji} className="size-12 ring-amber/50" emojiSize="text-2xl" />
+        <div className="min-w-0">
+          <p className="text-sm text-muted">Good evening,</p>
+          <h1 className="display truncate text-3xl">{profile.display_name}</h1>
         </div>
       </header>
 
-      <h2 className="mb-3 font-display text-xl">Your clubs</h2>
+      <SectionHeader eyebrow="Now showing" icon="film" title="Your clubs" />
 
       {!clubs?.length ? (
-        <div className="card text-center">
-          <p className="text-5xl">🛋️</p>
-          <p className="mt-2 font-display text-xl">No clubs yet</p>
-          <p className="mt-1 text-cocoa-soft">Start one for your friends, or join with an invite code.</p>
+        <div className="card glow py-8 text-center">
+          <Icon name="seat" className="mx-auto size-10 text-amber" />
+          <p className="display mt-3 text-3xl">The house is empty</p>
+          <p className="mt-1 text-muted">Start a club for your friends, or join one with a ticket code.</p>
         </div>
       ) : (
         <ul className="grid grid-cols-2 gap-4">
-          {clubs.map((club, i) => {
+          {clubs.map((club) => {
             const count = club.club_members[0]?.count ?? 0;
             return (
               <li key={club.id}>
-                <Link href={`/clubs/${club.id}`} className={`tv block ${FRAME_COLORS[i % FRAME_COLORS.length]} transition active:scale-[0.98]`}>
-                  <div className="tv-screen flex aspect-[4/3] flex-col items-center justify-center p-3 text-center">
-                    <span className="text-4xl">{club.emoji}</span>
-                    <span className="mt-1 line-clamp-2 font-display text-base font-medium leading-tight">{club.name}</span>
+                <Link
+                  href={`/clubs/${club.id}`}
+                  className="group block overflow-hidden rounded-xl bg-coal ring-1 ring-cream/10 transition duration-200
+                    hover:-translate-y-1 hover:shadow-glow focus-visible:shadow-glow focus-visible:outline-none active:scale-[0.98]"
+                >
+                  {/* the screen */}
+                  <div className="relative grid aspect-[4/3] place-items-center bg-[radial-gradient(closest-side,rgb(242_181_68/0.18),transparent)]">
+                    <span className="text-4xl drop-shadow-[0_0_14px_rgb(242_181_68/0.45)]">{club.emoji}</span>
                   </div>
-                  <span className="absolute bottom-2 left-5 text-xs font-semibold text-cocoa/60">
-                    {count} {count === 1 ? "member" : "members"}
-                  </span>
-                  <div className="tv-knobs" aria-hidden><span /><span /></div>
+                  <div className="border-t border-cream/8 px-3 py-2.5">
+                    <p className="display line-clamp-2 text-xl">{club.name}</p>
+                    <p className="mt-0.5 flex items-center gap-1 text-xs text-muted">
+                      <Icon name="users" className="size-3.5 text-reel" />
+                      {count} {count === 1 ? "member" : "members"}
+                    </p>
+                  </div>
                 </Link>
               </li>
             );
@@ -58,8 +64,12 @@ export default async function ClubsPage() {
       )}
 
       <div className="mt-6 grid grid-cols-2 gap-3">
-        <Link href="/clubs/new" className="btn btn-primary">＋ New club</Link>
-        <Link href="/join" className="btn btn-soft">🎟️ Join</Link>
+        <Link href="/clubs/new" className="btn btn-primary">
+          <Icon name="plus" /> New club
+        </Link>
+        <Link href="/join" className="btn btn-soft">
+          <Icon name="ticket" /> Join
+        </Link>
       </div>
     </>
   );

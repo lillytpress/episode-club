@@ -1,93 +1,207 @@
 @import "tailwindcss";
 
 @theme inline {
-  --font-display: var(--font-fredoka), ui-rounded, system-ui, sans-serif;
-  --font-sans: var(--font-nunito), ui-rounded, system-ui, sans-serif;
+  --font-display: var(--font-bebas), "Oswald", "Arial Narrow", Impact, sans-serif;
+  --font-sans: var(--font-dm-sans), ui-sans-serif, system-ui, sans-serif;
 }
 
+/* Midnight screening palette. Text colors are checked for 4.5:1+ against ink and coal. */
 @theme {
-  --color-cream: #fff7ec;
-  --color-cream-deep: #fbe9d3;
-  --color-cocoa: #4a3a35;
-  --color-cocoa-soft: #8a746b;
-  --color-peach: #ffc8a8;
-  --color-peach-deep: #f2946c;
-  --color-butter: #ffe8a3;
-  --color-mint: #bde7d3;
-  --color-lavender: #d9ccf5;
-  --color-rose: #f9c5d1;
-  --color-berry: #d9576f;
+  --color-ink: #0d0b0a; /* page background */
+  --color-coal: #171311; /* cards */
+  --color-coal-2: #221c18; /* inputs, raised tiles */
+  --color-cream: #f3e9d6; /* body text */
+  --color-muted: #b0a28c; /* secondary text */
+  --color-amber: #f2b544; /* projector light, stars, highlights */
+  --color-amber-deep: #c98a1e;
+  --color-seat: #a8222b; /* velvet seat: primary buttons */
+  --color-seat-deep: #6e1218;
+  --color-seat-bright: #ec5a60; /* red for text/links on dark */
+  --color-reel: #8fae86; /* film green: small details */
+  --color-paper: #efe2c4; /* ticket stub paper */
 
-  --shadow-soft: 0 4px 0 rgb(74 58 53 / 0.07), 0 14px 28px -10px rgb(150 90 60 / 0.28);
-  --shadow-press: 0 2px 0 rgb(74 58 53 / 0.12);
+  --shadow-card: 0 1px 0 rgb(255 240 210 / 0.04) inset, 0 18px 40px -18px rgb(0 0 0 / 0.9);
+  --shadow-glow: 0 0 0 1px rgb(242 181 68 / 0.35), 0 14px 36px -10px rgb(242 181 68 / 0.35);
+}
+
+:root {
+  color-scheme: dark;
 }
 
 html {
   -webkit-tap-highlight-color: transparent;
+  background-color: var(--color-ink);
+  /* With html clipping too, body's own clip applies to the body box (not just the viewport),
+     so glows that bleed past the edges can never widen the page or let phones pan sideways. */
+  overflow-x: clip;
 }
 
 body {
-  background-color: var(--color-cream);
-  background-image: radial-gradient(rgb(242 148 108 / 0.13) 1.2px, transparent 1.2px);
-  background-size: 22px 22px;
-  color: var(--color-cocoa);
+  position: relative;
+  isolation: isolate;
+  overflow-x: clip; /* glows bleed past the edges; never let them scroll the page sideways */
+  background-color: var(--color-ink);
+  /* A dim screen-light pool at the top of the room */
+  background-image: radial-gradient(120% 60% at 50% -10%, rgb(242 181 68 / 0.09), transparent 60%);
+  background-attachment: fixed;
+  color: var(--color-cream);
+}
+
+/* Soft vignette: darkens the corners like an old auditorium */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 45%, rgb(0 0 0 / 0.65) 100%);
+}
+
+/* Film grain: a static noise tile sitting over everything, very faint */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  opacity: 0.07;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+::selection {
+  background: rgb(242 181 68 / 0.35);
+  color: var(--color-cream);
 }
 
 @layer components {
   .card {
-    @apply rounded-3xl bg-white/85 p-5 shadow-soft ring-1 ring-cocoa/5 backdrop-blur-sm;
+    @apply rounded-2xl bg-coal/90 p-5 shadow-card ring-1 ring-cream/8;
   }
 
-  /* Retro TV: chunky pastel frame + glowing screen with scanlines */
-  .tv {
-    @apply relative rounded-[2rem] p-3 pb-9 shadow-soft;
+  /* Warm projector beam behind a key section */
+  .glow {
+    @apply relative isolate;
   }
-  .tv-screen {
-    @apply relative overflow-hidden rounded-[1.4rem] bg-cream p-5 ring-4 ring-cocoa/10;
-  }
-  .tv-screen::after {
+  .glow::before {
     content: "";
     position: absolute;
-    inset: 0;
+    inset: -30% -20% auto;
+    height: 160%;
+    z-index: -1;
     pointer-events: none;
-    background: repeating-linear-gradient(to bottom, rgb(74 58 53 / 0.035) 0 2px, transparent 2px 4px);
+    background: radial-gradient(closest-side, rgb(242 181 68 / 0.16), rgb(168 34 43 / 0.06) 60%, transparent);
+    filter: blur(6px);
   }
-  .tv-knobs {
-    @apply absolute right-5 bottom-2.5 flex gap-2;
+
+  /* Marquee sign: amber bulb border around a dark panel */
+  .marquee {
+    @apply relative rounded-2xl bg-coal p-6 shadow-card ring-1 ring-amber/30;
   }
-  .tv-knobs > span {
-    @apply block size-4 rounded-full bg-white/70 ring-2 ring-cocoa/15;
+  .marquee::before {
+    content: "";
+    position: absolute;
+    inset: 7px;
+    border-radius: 0.8rem;
+    pointer-events: none;
+    border: 3px dotted rgb(242 181 68 / 0.55);
+    filter: drop-shadow(0 0 3px rgb(242 181 68 / 0.6));
+  }
+
+  .display {
+    @apply font-display tracking-wide uppercase leading-[0.95];
+  }
+  .eyebrow {
+    @apply text-xs font-semibold tracking-[0.25em] text-amber uppercase;
   }
 
   .btn {
-    @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl px-5 font-display text-lg font-medium
-      transition-all duration-150 select-none active:translate-y-0.5 disabled:opacity-60 disabled:active:translate-y-0;
+    @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-5 text-base font-semibold tracking-wide
+      transition-all duration-150 select-none outline-none focus-visible:ring-2 focus-visible:ring-amber focus-visible:ring-offset-2
+      focus-visible:ring-offset-ink active:translate-y-px disabled:opacity-60 disabled:active:translate-y-0;
   }
-  /* use as "btn btn-primary" / "btn btn-soft" */
+  /* Red velvet seat */
   .btn-primary {
-    @apply bg-peach-deep text-white shadow-[0_4px_0_#c86f4b] active:shadow-[0_1px_0_#c86f4b];
+    @apply bg-seat text-cream shadow-[inset_0_1px_0_rgb(255_255_255/0.18),0_6px_18px_-6px_rgb(168_34_43/0.7)]
+      hover:bg-[#b92a33];
+    background-image: linear-gradient(to bottom, rgb(255 255 255 / 0.08), transparent 55%),
+      repeating-linear-gradient(90deg, rgb(0 0 0 / 0.07) 0 2px, transparent 2px 6px);
   }
   .btn-soft {
-    @apply bg-white text-cocoa shadow-[0_4px_0_rgb(74_58_53/0.12)] ring-1 ring-cocoa/10 active:shadow-press;
+    @apply bg-cream/5 text-cream ring-1 ring-cream/15 hover:bg-cream/10 hover:ring-cream/25;
   }
 
   .input {
-    @apply min-h-12 w-full rounded-2xl border-2 border-cream-deep bg-white px-4 text-lg text-cocoa
-      placeholder:text-cocoa-soft/60 outline-none transition focus:border-peach-deep focus:ring-4 focus:ring-peach/40;
+    @apply min-h-12 w-full rounded-xl border border-cream/12 bg-coal-2 px-4 text-base text-cream
+      placeholder:text-muted/70 outline-none transition focus:border-amber/70 focus:ring-4 focus:ring-amber/15;
   }
   .label {
-    @apply mb-1.5 block font-display text-base text-cocoa;
+    @apply mb-1.5 block text-xs font-semibold tracking-[0.18em] text-muted uppercase;
+  }
+  .link {
+    @apply font-semibold text-amber underline decoration-amber/40 underline-offset-4 hover:decoration-amber;
+  }
+
+  /* Letterboxd-style poster tile: lift + warm glow on hover/focus */
+  .poster-lift {
+    @apply rounded-lg transition duration-200 ease-out;
+  }
+  .group:hover .poster-lift,
+  .group:focus-within .poster-lift {
+    @apply -translate-y-1 shadow-glow;
+  }
+
+  /* Ticket stub: paper with notched sides and a perforation */
+  .ticket {
+    @apply relative flex overflow-hidden rounded-xl bg-paper text-ink;
+    background-image: radial-gradient(rgb(110 18 24 / 0.06) 1px, transparent 1px);
+    background-size: 5px 5px;
+    -webkit-mask:
+      radial-gradient(circle 11px at 0 50%, transparent 98%, #000) left / 51% 100% no-repeat,
+      radial-gradient(circle 11px at 100% 50%, transparent 98%, #000) right / 51% 100% no-repeat;
+    mask:
+      radial-gradient(circle 11px at 0 50%, transparent 98%, #000) left / 51% 100% no-repeat,
+      radial-gradient(circle 11px at 100% 50%, transparent 98%, #000) right / 51% 100% no-repeat;
+  }
+  .ticket-perf {
+    @apply border-l-2 border-dashed border-seat-deep/35;
   }
 }
 
-@keyframes wiggle {
-  0%, 100% { transform: rotate(-4deg); }
-  50% { transform: rotate(4deg); }
+/* Film countdown leader */
+@keyframes leader-sweep {
+  to { transform: rotate(360deg); }
 }
-.animate-wiggle {
-  animation: wiggle 2.4s ease-in-out infinite;
+@keyframes leader-num {
+  0%, 30% { opacity: 1; }
+  33.4%, 100% { opacity: 0; }
+}
+.leader-hand {
+  animation: leader-sweep 1s linear infinite;
+  transform-origin: 50% 50%;
+}
+.leader-num {
+  opacity: 0;
+  animation: leader-num 3s steps(1, end) infinite;
+}
+.leader-num:nth-child(1) { animation-delay: 0s; }
+.leader-num:nth-child(2) { animation-delay: 1s; }
+.leader-num:nth-child(3) { animation-delay: 2s; }
+
+@keyframes flicker {
+  0%, 100% { opacity: 1; }
+  92% { opacity: 1; }
+  93% { opacity: 0.75; }
+  95% { opacity: 1; }
+  97% { opacity: 0.85; }
+}
+.animate-flicker {
+  animation: flicker 5s infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-wiggle { animation: none; }
+  .leader-hand, .animate-flicker { animation: none; }
+  .leader-num { animation: none; }
+  .leader-num:nth-child(1) { opacity: 1; }
+  .group:hover .poster-lift, .group:focus-within .poster-lift { transform: none; }
 }

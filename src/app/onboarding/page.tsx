@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { getSession } from "@/lib/supabase/server";
 import { safeNext } from "@/lib/safe-next";
 import { ProfileForm } from "@/components/ProfileForm";
+import { Icon } from "@/components/Icon";
 
 export default async function OnboardingPage({ searchParams }: { searchParams: Promise<{ next?: string; pw?: string }> }) {
   const { next, pw } = await searchParams;
@@ -15,11 +16,20 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
 
   return (
     <main className="mx-auto max-w-md px-5 py-10">
-      <p className="text-center text-5xl">🎀</p>
-      <h1 className="mt-2 text-center font-display text-3xl font-semibold">Welcome to the club!</h1>
-      <p className="mt-1 mb-6 text-center text-cocoa-soft">{askPassword ? "Your email is verified 🎉 Now pick a name, an emoji and a password." : "Password saved 🎉 Now pick a name and an emoji."}</p>
+      <div className="glow text-center">
+        <span className="mx-auto grid size-12 place-items-center rounded-full bg-amber/10 text-amber ring-1 ring-amber/30">
+          <Icon name="clapper" className="size-6" />
+        </span>
+        <p className="eyebrow mt-4">{askPassword ? "Email verified" : "Password saved"}</p>
+        <h1 className="display mt-1 text-5xl">Roll the credits</h1>
+        <p className="mt-2 mb-6 text-muted">
+          {askPassword
+            ? "Pick your screen name, your character and a password."
+            : "Pick your screen name and your character."}
+        </p>
+      </div>
       <div className="card">
-        <ProfileForm next={destination} defaultEmoji={session.profile?.avatar_emoji} submitLabel="Let's go 🍿" withPassword={askPassword} />
+        <ProfileForm next={destination} defaultEmoji={session.profile?.avatar_emoji} submitLabel="Take my seat 🍿" withPassword={askPassword} />
       </div>
     </main>
   );

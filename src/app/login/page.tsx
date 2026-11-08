@@ -24,13 +24,14 @@ export default async function LoginPage({
 
   return (
     <AuthShell
-      emoji="🛋️"
-      title="Welcome back!"
+      icon="seat"
+      eyebrow="Doors are open"
+      title="Welcome back"
       subtitle="Log in with your email and password."
       footer={
         <>
           New here?{" "}
-          <Link href={signupHref} className="font-semibold text-peach-deep underline">Create an account</Link>
+          <Link href={signupHref} className="link">Create an account</Link>
         </>
       }
     >

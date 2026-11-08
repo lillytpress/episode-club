@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireProfile } from "@/lib/supabase/server";
 import { JoinForm } from "@/components/JoinForm";
+import { Icon } from "@/components/Icon";
 
 type Preview = { name: string; emoji: string; member_count: number };
 
@@ -14,11 +15,11 @@ export default async function JoinByLinkPage({ params }: { params: Promise<{ cod
 
   if (!preview) {
     return (
-      <div className="card mt-10 text-center">
-        <p className="text-5xl">📡</p>
-        <h1 className="mt-2 font-display text-2xl">No signal…</h1>
-        <p className="mt-1 text-cocoa-soft">That invite link doesn&apos;t match a club. Ask your friend for a fresh code.</p>
-        <Link href="/join" className="btn btn-soft mt-4 w-full">Enter a code</Link>
+      <div className="card mt-10 py-8 text-center">
+        <Icon name="signal" className="mx-auto size-10 text-muted" />
+        <h1 className="display mt-3 text-4xl">No signal</h1>
+        <p className="mt-1 text-muted">That invite doesn&apos;t match a club. Ask your friend for a fresh code.</p>
+        <Link href="/join" className="btn btn-soft mt-5 w-full">Enter a code</Link>
       </div>
     );
   }
@@ -27,18 +28,20 @@ export default async function JoinByLinkPage({ params }: { params: Promise<{ cod
   const { data: club } = await supabase.from("clubs").select("id").eq("invite_code", code).maybeSingle();
   if (club) redirect(`/clubs/${club.id}`);
 
+  const count = Number(preview.member_count);
+
   return (
-    <div className="tv mt-8 bg-butter">
-      <div className="tv-screen text-center">
-        <p className="text-sm text-cocoa-soft">You&apos;re invited to</p>
-        <p className="mt-2 text-6xl">{preview.emoji}</p>
-        <h1 className="mt-2 font-display text-3xl font-semibold">{preview.name}</h1>
-        <p className="mt-1 mb-5 text-cocoa-soft">
-          {preview.member_count} {Number(preview.member_count) === 1 ? "member" : "members"} watching together
+    <div className="glow mt-8">
+      <div className="marquee text-center">
+        <p className="eyebrow">You&apos;re invited to a private screening</p>
+        <p className="mt-4 text-6xl drop-shadow-[0_0_18px_rgb(242_181_68/0.5)]">{preview.emoji}</p>
+        <h1 className="display mt-3 text-5xl">{preview.name}</h1>
+        <p className="mt-2 mb-6 flex items-center justify-center gap-1.5 text-sm text-muted">
+          <Icon name="users" className="size-4 text-reel" />
+          {count} {count === 1 ? "member" : "members"} watching together
         </p>
-        <JoinForm code={code} submitLabel="Grab a seat 🛋️" />
+        <JoinForm code={code} submitLabel={<><Icon name="ticket" /> Grab a seat</>} />
       </div>
-      <div className="tv-knobs" aria-hidden><span /><span /></div>
     </div>
   );
 }

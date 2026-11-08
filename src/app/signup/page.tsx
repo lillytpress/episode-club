@@ -15,14 +15,14 @@ export default async function SignupPage({ searchParams }: { searchParams: Promi
 
   return (
     <AuthShell
-      emoji="💌"
-      title="Join Episode Club"
-      subtitle="Enter your email and we'll send a link to verify it. Then you'll pick a name, an emoji and a password."
-      frame="bg-peach"
+      icon="ticket"
+      eyebrow="Box office"
+      title="Get your ticket"
+      subtitle="Enter your email and we'll send a link to verify it. Then you'll pick a name, a character and a password."
       footer={
         <>
           Already have an account?{" "}
-          <Link href={loginHref} className="font-semibold text-peach-deep underline">Log in</Link>
+          <Link href={loginHref} className="link">Log in</Link>
         </>
       }
     >

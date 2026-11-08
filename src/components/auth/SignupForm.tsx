@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { FormError } from "@/components/FormError";
+import { Icon } from "@/components/Icon";
 
 /** Sign up: email a magic link. Clicking it verifies the email, then onboarding sets name, emoji and password. */
 export function SignupForm({ next }: { next: string }) {
@@ -37,11 +38,11 @@ export function SignupForm({ next }: { next: string }) {
 
   if (status === "sent") {
     return (
-      <div className="rounded-3xl bg-butter/80 p-5 text-center" role="status">
-        <p className="text-4xl">📬</p>
-        <p className="mt-2 font-display text-xl">Check your inbox!</p>
-        <p className="mt-1 text-cocoa-soft">
-          We sent a link to <strong className="text-cocoa">{email}</strong>. Open it in this browser to verify your email and
+      <div className="rounded-xl bg-amber/8 p-5 text-center ring-1 ring-amber/30" role="status">
+        <Icon name="mail" className="mx-auto size-9 text-amber" />
+        <p className="display mt-2 text-3xl">Your ticket&apos;s in the mail</p>
+        <p className="mt-1 text-muted">
+          We sent a link to <strong className="text-cream">{email}</strong>. Open it in this browser to verify your email and
           finish setting up.
         </p>
         <button type="button" className="btn btn-soft mt-4 w-full" onClick={() => setStatus("idle")}>
@@ -69,7 +70,7 @@ export function SignupForm({ next }: { next: string }) {
       </div>
       <FormError message={error} />
       <button type="submit" className="btn btn-primary w-full" disabled={status === "sending"}>
-        {status === "sending" ? "Sending…" : "Email me a link ✨"}
+        {status === "sending" ? "Sending…" : (<><Icon name="ticket" /> Email me a link</>)}
       </button>
     </form>
   );

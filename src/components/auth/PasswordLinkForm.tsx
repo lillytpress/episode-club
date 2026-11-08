@@ -3,12 +3,13 @@
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { FormError } from "@/components/FormError";
+import { Icon } from "@/components/Icon";
 
 export type PasswordLinkMode = "reset" | "create";
 
 const COPY = {
-  reset: { button: "Send reset link 🔑", sent: "we sent a link to set a new password" },
-  create: { button: "Email me a link ✨", sent: "we sent a link to create your password" },
+  reset: { button: "Send reset link", sent: "we sent a link to set a new password" },
+  create: { button: "Email me a link", sent: "we sent a link to create your password" },
 } as const;
 
 /** Emails a password link. "create" (first time) and "reset" use the same Supabase recovery email. */
@@ -39,11 +40,11 @@ export function PasswordLinkForm({ mode }: { mode: PasswordLinkMode }) {
 
   if (status === "sent") {
     return (
-      <div className="rounded-3xl bg-butter/80 p-5 text-center" role="status">
-        <p className="text-4xl">📬</p>
-        <p className="mt-2 font-display text-xl">Check your email</p>
-        <p className="mt-1 text-cocoa-soft">
-          If <strong className="text-cocoa">{email}</strong> has an account, {COPY[mode].sent}. Open it in this browser.
+      <div className="rounded-xl bg-amber/8 p-5 text-center ring-1 ring-amber/30" role="status">
+        <Icon name="mail" className="mx-auto size-9 text-amber" />
+        <p className="display mt-2 text-3xl">Check your email</p>
+        <p className="mt-1 text-muted">
+          If <strong className="text-cream">{email}</strong> has an account, {COPY[mode].sent}. Open it in this browser.
         </p>
       </div>
     );

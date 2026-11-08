@@ -6,6 +6,8 @@ import { addShowToClub } from "@/lib/actions/shows";
 import type { ShowSearchHit } from "@/lib/tmdb-map";
 import { Poster } from "./Poster";
 import { FormError } from "./FormError";
+import { Icon } from "./Icon";
+import { Leader } from "./Leader";
 
 type Status = "idle" | "loading" | "done" | "error";
 
@@ -62,10 +64,10 @@ export function ShowSearch({ clubId, existingIds }: { clubId: string; existingId
 
   return (
     <div>
-      <div className="sticky z-10 -mx-4 bg-cream/90 px-4 pb-3 pt-1 backdrop-blur" style={{ top: "env(safe-area-inset-top, 0px)" }}>
+      <div className="sticky z-10 -mx-4 bg-ink/85 px-4 pb-3 pt-2 backdrop-blur" style={{ top: "env(safe-area-inset-top, 0px)" }}>
         <label htmlFor="show-search" className="sr-only">Search TV shows</label>
         <div className="relative">
-          <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-xl" aria-hidden>🔎</span>
+          <Icon name="search" className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-muted" />
           <input
             id="show-search"
             type="search"
@@ -88,44 +90,56 @@ export function ShowSearch({ clubId, existingIds }: { clubId: string; existingId
       <FormError message={error} />
 
       {!hasQuery && (
-        <div className="card mt-2 text-center">
-          <p className="text-5xl">📺</p>
-          <p className="mt-2 font-display text-lg">What&apos;s the club watching?</p>
-          <p className="text-cocoa-soft">Search for a show to add it.</p>
+        <div className="card glow mt-3 py-8 text-center">
+          <Icon name="clapper" className="mx-auto size-10 text-amber" />
+          <p className="display mt-3 text-3xl">What&apos;s on next?</p>
+          <p className="text-muted">Search for a show to put it on the bill.</p>
         </div>
       )}
 
       {hasQuery && status === "loading" && results.length === 0 && (
-        <p className="mt-6 text-center font-display text-lg text-cocoa-soft" role="status">📡 Tuning in…</p>
+        <div className="mt-10">
+          <Leader label="Rolling film" size="size-24" />
+        </div>
       )}
 
       {hasQuery && status === "done" && results.length === 0 && (
-        <div className="card mt-2 text-center">
-          <p className="text-5xl">🙈</p>
-          <p className="mt-2 font-display text-lg">No shows found</p>
-          <p className="text-cocoa-soft">Try a different spelling?</p>
+        <div className="card mt-3 py-8 text-center">
+          <Icon name="signal" className="mx-auto size-10 text-muted" />
+          <p className="display mt-3 text-3xl">No signal</p>
+          <p className="text-muted">Nothing matched. Try a different spelling?</p>
         </div>
       )}
 
       {hasQuery && results.length > 0 && (
-        <ul className={`mt-2 grid grid-cols-2 gap-4 transition-opacity sm:grid-cols-3 ${status === "loading" ? "opacity-60" : ""}`}>
+        <ul className={`mt-3 grid grid-cols-2 gap-x-4 gap-y-6 transition-opacity sm:grid-cols-3 ${status === "loading" ? "opacity-60" : ""}`}>
           {results.map((show) => {
             const isAdded = added.has(show.id);
             const isAdding = addingId === show.id;
             return (
-              <li key={show.id} className="flex flex-col rounded-3xl bg-white/85 p-2.5 shadow-soft ring-1 ring-cocoa/5">
+              <li key={show.id} className="group flex flex-col">
                 <Poster path={show.poster_path} title={show.name} />
-                <p className="mt-2 line-clamp-2 px-0.5 font-display text-base leading-tight">{show.name}</p>
-                <p className="px-0.5 text-sm text-cocoa-soft">{show.year ?? "—"}</p>
+                <p className="mt-2.5 line-clamp-2 text-sm font-semibold leading-snug text-cream">{show.name}</p>
+                <p className="text-xs text-muted">{show.year ?? "—"}</p>
                 <div className="mt-auto pt-2.5">
                   <button
                     type="button"
                     onClick={() => add(show)}
                     disabled={isAdded || addingId !== null}
-                    className={`btn min-h-10 w-full text-base ${isAdded ? "bg-mint text-cocoa disabled:opacity-100" : "btn-primary"}`}
+                    className={`btn min-h-10 w-full text-sm ${isAdded ? "bg-reel/15 text-reel ring-1 ring-reel/40 disabled:opacity-100" : "btn-primary"}`}
                     aria-label={isAdded ? `${show.name} is in the club` : `Add ${show.name} to the club`}
                   >
-                    {isAdded ? "In club ✓" : isAdding ? "Adding…" : "＋ Add"}
+                    {isAdded ? (
+                      <>
+                        <Icon name="check" className="size-4" /> On the bill
+                      </>
+                    ) : isAdding ? (
+                      "Adding…"
+                    ) : (
+                      <>
+                        <Icon name="plus" className="size-4" /> Add
+                      </>
+                    )}
                   </button>
                 </div>
               </li>
@@ -135,7 +149,7 @@ export function ShowSearch({ clubId, existingIds }: { clubId: string; existingId
       )}
 
       {added.size > existingIds.length && (
-        <Link href={`/clubs/${clubId}`} className="btn btn-soft mt-6 w-full">Done, back to club →</Link>
+        <Link href={`/clubs/${clubId}`} className="btn btn-soft mt-8 w-full">Done, back to the club <Icon name="arrowRight" className="size-4" /></Link>
       )}
     </div>
   );

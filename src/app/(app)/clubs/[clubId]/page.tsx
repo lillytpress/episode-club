@@ -3,6 +3,10 @@ import { notFound } from "next/navigation";
 import { requireProfile } from "@/lib/supabase/server";
 import { InviteCode } from "@/components/InviteCode";
 import { Poster } from "@/components/Poster";
+import { Icon } from "@/components/Icon";
+import { Avatar } from "@/components/Avatar";
+import { Notice } from "@/components/FormError";
+import { BackLink, SectionHeader } from "@/components/SectionHeader";
 
 type Member = {
   user_id: string;
@@ -59,67 +63,57 @@ export default async function ClubHomePage({
 
   return (
     <>
-      <Link href="/clubs" className="text-sm font-semibold text-cocoa-soft">← Clubs</Link>
+      <BackLink href="/clubs">Clubs</BackLink>
 
-      <header className="tv mt-2 bg-peach">
-        <div className="tv-screen text-center">
-          <p className="text-6xl">{club.emoji}</p>
-          <h1 className="mt-2 font-display text-3xl font-semibold">{club.name}</h1>
+      <header className="glow mt-4">
+        <div className="marquee text-center">
+          <p className="eyebrow">Club presents</p>
+          <p className="mt-3 text-5xl drop-shadow-[0_0_18px_rgb(242_181_68/0.5)]">{club.emoji}</p>
+          <h1 className="display mt-3 text-5xl">{club.name}</h1>
+          <p className="mt-2 flex items-center justify-center gap-1.5 text-sm text-muted">
+            <Icon name="users" className="size-4 text-reel" />
+            {members.length} in the audience · {shows.length} {shows.length === 1 ? "show" : "shows"}
+          </p>
         </div>
-        <div className="tv-knobs" aria-hidden><span /><span /></div>
       </header>
 
       {(isNew || joined) && (
-        <p role="status" className="mt-4 rounded-2xl bg-mint/80 px-4 py-3 text-center font-semibold">
-          {isNew ? "🎉 Your club is live! Share the code below." : "🎉 You're in! Welcome to the club."}
-        </p>
+        <div className="mt-4">
+          <Notice>{isNew ? "🎉 Your club is open! Hand out the ticket below." : "🎉 You're in. Find a seat."}</Notice>
+        </div>
       )}
 
-      <section className="mt-5">
-        <InviteCode code={club.invite_code} clubName={club.name} />
-      </section>
-
-      <section className="card mt-5">
-        <h2 className="mb-3 font-display text-xl">Members · {members.length}</h2>
-        <ul className="space-y-2">
-          {members.map((m) => (
-            <li key={m.user_id} className="flex items-center gap-3 rounded-2xl bg-cream px-3 py-2">
-              <span className="flex size-10 items-center justify-center rounded-xl bg-white text-2xl">
-                {m.profiles?.avatar_emoji ?? "📺"}
-              </span>
-              <span className="flex-1 font-semibold">
-                {m.profiles?.display_name ?? "New friend"}
-                {m.user_id === userId && <span className="font-normal text-cocoa-soft"> (you)</span>}
-              </span>
-              {m.role === "owner" && <span className="rounded-full bg-butter px-2.5 py-0.5 text-xs font-bold">👑 host</span>}
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section className="mt-6">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="font-display text-xl">Now airing 📺</h2>
-          {shows.length > 0 && (
-            <Link href={`/clubs/${club.id}/add`} className="btn btn-soft min-h-10 px-4 text-base">＋ Add</Link>
-          )}
-        </div>
+      <section className="mt-10">
+        <SectionHeader
+          eyebrow="Now showing"
+          icon="film"
+          title="On the bill"
+          action={
+            shows.length > 0 && (
+              <Link href={`/clubs/${club.id}/add`} className="btn btn-soft min-h-10 px-4 text-sm">
+                <Icon name="plus" className="size-4" /> Add
+              </Link>
+            )
+          }
+        />
 
         {shows.length === 0 ? (
-          <div className="card text-center">
-            <p className="text-4xl">📡</p>
-            <p className="mt-1 font-display text-lg">Nothing on the telly yet</p>
-            <p className="mt-1 mb-4 text-cocoa-soft">Pick the club&apos;s first show.</p>
-            <Link href={`/clubs/${club.id}/add`} className="btn btn-primary w-full">＋ Add a show</Link>
+          <div className="card glow py-8 text-center">
+            <Icon name="clapper" className="mx-auto size-10 text-amber" />
+            <p className="display mt-3 text-3xl">The screen is dark</p>
+            <p className="mt-1 mb-5 text-muted">Pick the club&apos;s first feature.</p>
+            <Link href={`/clubs/${club.id}/add`} className="btn btn-primary w-full">
+              <Icon name="plus" /> Add a show
+            </Link>
           </div>
         ) : (
-          <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+          <ul className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3">
             {shows.map(({ tmdb_id, shows: show }) =>
               show ? (
-                <li key={tmdb_id} className="rounded-3xl bg-white/85 p-2.5 shadow-soft ring-1 ring-cocoa/5">
+                <li key={tmdb_id} className="group">
                   <Poster path={show.poster_path} title={show.name} />
-                  <p className="mt-2 line-clamp-2 px-0.5 font-display text-base leading-tight">{show.name}</p>
-                  <p className="px-0.5 text-sm text-cocoa-soft">
+                  <p className="mt-2.5 line-clamp-2 text-sm font-semibold leading-snug">{show.name}</p>
+                  <p className="text-xs text-muted">
                     {show.number_of_seasons} {show.number_of_seasons === 1 ? "season" : "seasons"} · {show.number_of_episodes} eps
                   </p>
                 </li>
@@ -127,6 +121,31 @@ export default async function ClubHomePage({
             )}
           </ul>
         )}
+      </section>
+
+      <section className="mt-10">
+        <SectionHeader eyebrow="Coming up" icon="ticket" title="Invite friends" />
+        <InviteCode code={club.invite_code} clubName={club.name} />
+      </section>
+
+      <section className="mt-10">
+        <SectionHeader eyebrow="Cast" icon="users" title={`The audience · ${members.length}`} />
+        <ul className="divide-y divide-cream/8 overflow-hidden rounded-2xl bg-coal/90 ring-1 ring-cream/8">
+          {members.map((m) => (
+            <li key={m.user_id} className="flex items-center gap-3 px-4 py-3">
+              <Avatar value={m.profiles?.avatar_emoji} />
+              <span className="flex-1 font-semibold">
+                {m.profiles?.display_name ?? "New friend"}
+                {m.user_id === userId && <span className="font-normal text-muted"> (you)</span>}
+              </span>
+              {m.role === "owner" && (
+                <span className="flex items-center gap-1 rounded-full bg-amber/12 px-2.5 py-1 text-[0.65rem] font-bold tracking-[0.15em] text-amber uppercase ring-1 ring-amber/30">
+                  <Icon name="crown" className="size-3" /> Host
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
       </section>
     </>
   );

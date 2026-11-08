@@ -16,9 +16,9 @@ export function EmojiPicker({ name, options, defaultValue, label }: Props) {
           <label key={emoji} className="cursor-pointer">
             <input type="radio" name={name} value={emoji} defaultChecked={emoji === initial} className="peer sr-only" />
             <span
-              className="flex aspect-square items-center justify-center rounded-2xl bg-white text-2xl ring-1 ring-cocoa/10 transition
-                peer-checked:scale-110 peer-checked:bg-butter peer-checked:ring-4 peer-checked:ring-peach-deep
-                peer-focus-visible:ring-4 peer-focus-visible:ring-lavender"
+              className="flex aspect-square items-center justify-center rounded-xl bg-coal-2 text-2xl ring-1 ring-cream/10 grayscale-[35%] transition
+                hover:ring-cream/25 peer-checked:bg-amber/15 peer-checked:ring-2 peer-checked:ring-amber peer-checked:grayscale-0
+                peer-checked:shadow-[0_0_18px_-4px_rgb(242_181_68/0.7)] peer-focus-visible:ring-2 peer-focus-visible:ring-cream"
             >
               {emoji}
             </span>
