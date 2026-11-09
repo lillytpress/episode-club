@@ -294,7 +294,7 @@ export function EpisodeTracker({
       {/* ── Who's where ──────────────────────────────────────── */}
       {club && (
         <>
-          <WhosWhere standings={standings} members={members} me={userId} clubId={club.id} live={live} />
+          <WhosWhere standings={standings} members={members} me={userId} clubId={club.id} tmdbId={tmdbId} live={live} />
           {club.otherClubs.length > 0 && (
             <p className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted">
               Showing {club.emoji} {club.name}. Also watching in:

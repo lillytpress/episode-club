@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { episodeLabel, raceSummary, type Standing } from "@/lib/progress";
 import { Avatar } from "./Avatar";
+import { DiscussionQuestions } from "./DiscussionQuestions";
 import { Icon } from "./Icon";
 
 export type BoardMember = { id: string; name: string; avatar: string | null };
@@ -11,12 +12,14 @@ export function WhosWhere({
   members,
   me,
   clubId,
+  tmdbId,
   live,
 }: {
   standings: Standing[];
   members: Map<string, BoardMember>;
   me: string;
   clubId: string;
+  tmdbId: number;
   live: boolean;
 }) {
   const summary = raceSummary(standings);
@@ -37,13 +40,21 @@ export function WhosWhere({
       </div>
 
       {summary.kind === "same-page" && (
-        <div role="status" className="bulbs mx-1.5 mt-6 mb-2 rounded-xl bg-ink px-4 py-4 text-center ring-1 ring-amber/40">
-          <p className="display animate-flicker text-[1.6rem] text-amber drop-shadow-[0_0_10px_rgb(242_181_68/0.45)]">
-            Everyone&apos;s on the same page, time to discuss!
-          </p>
-          <p className="mt-1 text-xs text-cream/80">
-            You&apos;ve all logged {episodeLabel(summary.episode)}.
-          </p>
+        <div className="bulbs mx-1.5 mt-6 mb-2 rounded-xl bg-ink px-4 py-4 text-center ring-1 ring-amber/40">
+          <div role="status">
+            <p className="display animate-flicker text-[1.6rem] text-amber drop-shadow-[0_0_10px_rgb(242_181_68/0.45)]">
+              Everyone&apos;s on the same page, time to discuss!
+            </p>
+            <p className="mt-1 text-xs text-cream/80">
+              You&apos;ve all logged {episodeLabel(summary.episode)}.
+            </p>
+          </div>
+          <DiscussionQuestions
+            key={`${tmdbId}-${episodeLabel(summary.episode)}`}
+            clubId={clubId}
+            tmdbId={tmdbId}
+            episode={summary.episode}
+          />
         </div>
       )}
 
