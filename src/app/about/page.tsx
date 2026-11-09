@@ -33,15 +33,6 @@ export default function AboutPage() {
         </a>
         <p className="mt-4 text-sm text-muted">This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
       </section>
-
-      <section className="card mt-4 text-center" aria-labelledby="tvmaze-heading">
-        <h2 id="tvmaze-heading" className="eyebrow">Character avatars</h2>
-        <p className="mt-3 text-sm text-muted">
-          Character photos and cast data from{" "}
-          <a href="https://www.tvmaze.com/" target="_blank" rel="noopener noreferrer" className="link">TVmaze</a>, used under{" "}
-          <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer" className="link">CC BY-SA</a>.
-        </p>
-      </section>
     </main>
   );
 }

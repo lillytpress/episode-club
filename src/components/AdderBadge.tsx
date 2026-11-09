@@ -25,7 +25,7 @@ export function AdderBadge({ name, avatar }: { name: string; avatar: string | nu
         aria-label={`Added by ${name}`}
         className="block rounded-full shadow-[0_2px_8px_rgb(0_0_0/0.7)] outline-none focus-visible:ring-2 focus-visible:ring-amber"
       >
-        <Avatar value={avatar} className="size-7 ring-2 ring-ink/90" emojiSize="text-sm" />
+        <Avatar value={avatar} className="size-7 ring-2 ring-ink/90" />
       </button>
       <span
         role="tooltip"

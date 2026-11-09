@@ -34,7 +34,7 @@ export function ClubReviews({
         return (
           <div key={r.userId} className="rounded-xl bg-coal-2/80 px-3 py-2 ring-1 ring-cream/8">
             <div className="flex items-center gap-2 text-xs">
-              <Avatar value={m?.avatar} className="size-6" emojiSize="text-sm" />
+              <Avatar value={m?.avatar} className="size-6" />
               <span className="min-w-0 truncate font-semibold">{m?.name ?? "Clubmate"}</span>
               {r.rating && <Stars value={r.rating} />}
             </div>

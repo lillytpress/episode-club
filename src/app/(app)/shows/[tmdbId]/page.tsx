@@ -195,7 +195,7 @@ export default async function ShowPage({
           )}
           {link && adderName && (
             <p className="mt-2 flex items-center gap-1.5 text-xs text-cream/60">
-              <Avatar value={adder?.profiles?.avatar_emoji} className="size-5" emojiSize="text-[0.65rem]" />
+              <Avatar value={adder?.profiles?.avatar_emoji} className="size-5" />
               <span className="min-w-0 truncate">
                 Added by {adderName} · <LocalDate iso={link.added_at} />
               </span>

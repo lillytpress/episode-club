@@ -104,7 +104,7 @@ export function WhosWhere({
                   <Avatar
                     value={member?.avatar}
                     className={`size-9 ${isMe ? "ring-2 ring-amber shadow-[0_0_12px_rgb(242_181_68/0.5)]" : ""}`}
-                    emojiSize="text-lg"
+                   
                   />
                 </span>
               </div>

@@ -6,8 +6,13 @@ import { Icon, type IconName } from "./Icon";
 import { Avatar } from "./Avatar";
 
 const TABS: { href: string; label: string; icon: IconName; match: (p: string) => boolean }[] = [
-  { href: "/clubs", label: "Clubs", icon: "tv", match: (p) => p.startsWith("/clubs") || p.startsWith("/shows") },
-  { href: "/join", label: "Join", icon: "ticket", match: (p) => p.startsWith("/join") },
+  { href: "/home", label: "Home", icon: "home", match: (p) => p.startsWith("/home") },
+  {
+    href: "/clubs",
+    label: "Clubs",
+    icon: "users",
+    match: (p) => p.startsWith("/clubs") || p.startsWith("/shows") || p.startsWith("/join"),
+  },
   { href: "/profile", label: "Me", icon: "user", match: (p) => p.startsWith("/profile") },
 ];
 
@@ -42,7 +47,6 @@ export function BottomNav({ avatar }: { avatar?: string }) {
                   <Avatar
                     value={avatar}
                     className={`size-7 ${active ? "ring-2 ring-amber" : "ring-1 ring-cream/30"}`}
-                    emojiSize="text-base"
                   />
                 ) : (
                   <Icon name={tab.icon} className="size-6" />

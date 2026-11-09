@@ -4,12 +4,10 @@ import { ProfileForm } from "@/components/ProfileForm";
 import { Notice } from "@/components/FormError";
 import { Icon } from "@/components/Icon";
 import { Avatar } from "@/components/Avatar";
-import { findAvatar } from "@/lib/avatars";
 
 export default async function ProfilePage({ searchParams }: { searchParams: Promise<{ password?: string }> }) {
   const { password } = await searchParams;
   const { profile, email } = await requireProfile();
-  const character = findAvatar(profile.avatar_emoji);
 
   return (
     <>
@@ -17,15 +15,10 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
         <Avatar
           value={profile.avatar_emoji}
           className="mx-auto size-24 ring-2 ring-amber/60 shadow-[0_0_30px_-6px_rgb(242_181_68/0.6)]"
-          emojiSize="text-5xl"
+         
         />
         <p className="eyebrow mt-4">Starring</p>
         <h1 className="display mt-1 text-5xl">{profile.display_name}</h1>
-        {character && (
-          <p className="mt-1 text-sm text-muted">
-            as <span className="text-cream">{character.character}</span> · {character.show}
-          </p>
-        )}
         {email && <p className="mt-1 text-xs text-muted/80">{email}</p>}
       </header>
 

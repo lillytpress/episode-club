@@ -41,7 +41,7 @@ async function saveProfileInner(_prev: FormState, formData: FormData): Promise<F
     return { error: "Pick a name between 1 and 30 characters." };
   }
   if (!isAvatarId(avatarEmoji)) {
-    return { error: "Pick a character for your avatar." };
+    return { error: "Pick an avatar." };
   }
   if (withPassword) {
     const problem = passwordProblem(password, confirm);
@@ -87,9 +87,9 @@ async function saveProfileInner(_prev: FormState, formData: FormData): Promise<F
 
 export type AvatarResult = { ok: true } | { ok: false; error: string };
 
-/** Saves only the avatar, the moment a character is tapped on the profile page. */
+/** Saves only the avatar, the moment one is tapped on the profile page. */
 export async function saveAvatar(avatarId: string): Promise<AvatarResult> {
-  if (!isAvatarId(avatarId)) return { ok: false, error: "Pick a character for your avatar." };
+  if (!isAvatarId(avatarId)) return { ok: false, error: "Pick an avatar." };
 
   const supabase = await createClient();
   const { data: claims } = await supabase.auth.getClaims();
@@ -129,5 +129,5 @@ export async function setPassword(_prev: FormState, formData: FormData): Promise
   const { data: profile } = await supabase.from("profiles").select("display_name").eq("id", userId).maybeSingle();
   // No profile yet → onboarding (skipping its password step, since they just made one).
   if (!profile?.display_name) redirect("/onboarding?pw=1");
-  redirect(formData.get("mode") === "create" ? "/clubs" : "/profile?password=saved");
+  redirect(formData.get("mode") === "create" ? "/home" : "/profile?password=saved");
 }

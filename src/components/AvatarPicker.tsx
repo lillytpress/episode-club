@@ -2,12 +2,12 @@
 
 import { useState, useTransition } from "react";
 import { saveAvatar } from "@/lib/actions/profile";
-import { AVATARS, isAvatarId } from "@/lib/avatars";
-import { AvatarPhoto } from "./Avatar";
+import { AVATARS, resolveAvatar } from "@/lib/avatars";
+import { AvatarArt } from "./AvatarArt";
 import { Icon } from "./Icon";
 
 /**
- * Streaming-service style avatar wall: one grid of character faces, no labels.
+ * Avatar wall: one grid of illustrated cinema props, no labels.
  * Plain radio inputs, so arrow keys move between choices and the value posts with the form.
  * Names stay available to screen readers and as a hover tooltip.
  *
@@ -25,7 +25,7 @@ export function AvatarPicker({
   label: string;
   autoSave?: boolean;
 }) {
-  const initial = isAvatarId(defaultValue) ? defaultValue : AVATARS[0].id;
+  const initial = resolveAvatar(defaultValue).id;
   const [status, setStatus] = useState<"idle" | "saved" | "error">("idle");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -63,7 +63,7 @@ export function AvatarPicker({
       </div>
       <div className="grid grid-cols-5 gap-2.5 pt-1 sm:gap-3">
         {AVATARS.map((a) => (
-          <label key={a.id} className="cursor-pointer" title={`${a.character} · ${a.show}`}>
+          <label key={a.id} className="cursor-pointer" title={a.label}>
             <input
               type="radio"
               name={name}
@@ -71,7 +71,7 @@ export function AvatarPicker({
               defaultChecked={a.id === initial}
               onChange={() => choose(a.id)}
               className="peer sr-only"
-              aria-label={`${a.character} from ${a.show}`}
+              aria-label={a.label}
             />
             <span
               className="relative block aspect-square overflow-hidden rounded-full bg-coal-2 ring-2 ring-cream/10 transition duration-150
@@ -79,7 +79,7 @@ export function AvatarPicker({
                 peer-checked:scale-105 peer-checked:ring-[3px] peer-checked:ring-amber peer-checked:shadow-[0_0_24px_-2px_rgb(242_181_68/0.75)]
                 peer-focus-visible:ring-[3px] peer-focus-visible:ring-cream"
             >
-              <AvatarPhoto avatar={a} />
+              <AvatarArt id={a.id} />
             </span>
           </label>
         ))}

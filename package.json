@@ -9,7 +9,7 @@
     "lint": "eslint",
     "test:db": "node supabase/tests/rls.test.mjs",
     "typecheck": "tsc --noEmit",
-    "test:unit": "node --test src/lib/tmdb-map.test.ts src/lib/progress.test.ts src/lib/watch-next.test.ts"
+    "test:unit": "node --test src/lib/tmdb-map.test.ts src/lib/progress.test.ts src/lib/watch-next.test.ts src/lib/home-feed.test.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.6.0",

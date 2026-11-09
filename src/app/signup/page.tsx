@@ -11,7 +11,7 @@ export default async function SignupPage({ searchParams }: { searchParams: Promi
 
   if (await getSession()) redirect(destination);
 
-  const loginHref = destination === "/clubs" ? "/login" : `/login?next=${encodeURIComponent(destination)}`;
+  const loginHref = destination === "/home" ? "/login" : `/login?next=${encodeURIComponent(destination)}`;
 
   return (
     <AuthShell

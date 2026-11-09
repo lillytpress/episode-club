@@ -1,14 +1,6 @@
-import { JoinForm } from "@/components/JoinForm";
-import { SectionHeader } from "@/components/SectionHeader";
+import { redirect } from "next/navigation";
 
+/** The Join tab moved into the Clubs tab's Box Office. Old links land there with the code field focused. */
 export default function JoinPage() {
-  return (
-    <>
-      <SectionHeader as="h1" eyebrow="Box office" icon="ticket" title="Join a club" />
-      <p className="-mt-2 mb-5 text-muted">Got a ticket code from a friend? Hand it over.</p>
-      <div className="card glow">
-        <JoinForm submitLabel="Take my seat 🍿" />
-      </div>
-    </>
-  );
+  redirect("/clubs?join=1");
 }

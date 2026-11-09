@@ -41,7 +41,7 @@ export function ProfileForm({
           className="input"
         />
       </div>
-      <AvatarPicker name="avatar_emoji" label="Choose your character" defaultValue={state?.values?.avatar_emoji ?? defaultEmoji} key={state?.values?.avatar_emoji} autoSave={autoSaveAvatar} />
+      <AvatarPicker name="avatar_emoji" label="Choose your avatar" defaultValue={state?.values?.avatar_emoji ?? defaultEmoji} key={state?.values?.avatar_emoji} autoSave={autoSaveAvatar} />
       {withPassword && <PasswordFields label="Create a password" />}
       <FormError message={state?.error} />
       <SubmitButton pendingText="Saving…">{submitLabel}</SubmitButton>

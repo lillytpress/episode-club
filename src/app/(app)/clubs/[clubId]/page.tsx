@@ -12,6 +12,7 @@ import { BackLink, SectionHeader } from "@/components/SectionHeader";
 import { RestoreShowButton } from "@/components/RestoreShowButton";
 import { AdderBadge } from "@/components/AdderBadge";
 import { WatchNext, type SavedWatchNext } from "@/components/WatchNext";
+import { ClubNameEditor } from "@/components/ClubNameEditor";
 
 type Member = {
   user_id: string;
@@ -94,7 +95,7 @@ export default async function ClubHomePage({
         <div className="marquee text-center">
           <p className="eyebrow">Club presents</p>
           <p className="mt-3 text-5xl drop-shadow-[0_0_18px_rgb(242_181_68/0.5)]">{club.emoji}</p>
-          <h1 className="display mt-3 text-5xl">{club.name}</h1>
+          <ClubNameEditor clubId={club.id} name={club.name} isHost={isHost} />
           <p className="mt-2 flex items-center justify-center gap-1.5 text-sm text-muted">
             <Icon name="users" className="size-4 text-reel" />
             {members.length} in the audience · {shows.length} {shows.length === 1 ? "show" : "shows"}

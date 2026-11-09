@@ -32,7 +32,7 @@ export default async function SetPasswordPage({ searchParams }: { searchParams: 
   const session = await getSession();
   if (!session) redirect(mode === "create" ? "/create-password" : "/forgot-password");
 
-  const backHref = session.profile?.display_name ? (mode === "create" ? "/clubs" : "/profile") : null;
+  const backHref = session.profile?.display_name ? (mode === "create" ? "/home" : "/profile") : null;
 
   return (
     <AuthShell

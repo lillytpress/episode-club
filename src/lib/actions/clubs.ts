@@ -19,6 +19,7 @@ export async function createClub(_prev: FormState, formData: FormData): Promise<
   if (error || !data) return { error: "Couldn't create the club. Try again?" };
 
   revalidatePath("/clubs");
+  revalidatePath("/home");
   redirect(`/clubs/${data.id}?new=1`);
 }
 
@@ -41,5 +42,30 @@ export async function joinClub(_prev: FormState, formData: FormData): Promise<Fo
   }
 
   revalidatePath("/clubs");
+  revalidatePath("/home");
   redirect(`/clubs/${clubId as string}?joined=1`);
+}
+
+export type RenameResult = { ok: true; name: string } | { ok: false; error: string };
+
+/**
+ * Host only. RLS ("clubs: owner updates", migration 0001) is what enforces it: for anyone else the
+ * update matches no rows, which we report as an error.
+ */
+export async function renameClub(clubId: string, rawName: string): Promise<RenameResult> {
+  const name = rawName.trim();
+  if (name.length < 1 || name.length > 40) return { ok: false, error: "Club names need 1 to 40 characters." };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("clubs").update({ name }).eq("id", clubId).select("name");
+
+  if (error || !data?.length) {
+    if (error) console.error("[renameClub] update failed:", error);
+    return { ok: false, error: error ? "Couldn't rename the club. Try again?" : "Only the host can rename this club." };
+  }
+
+  revalidatePath("/clubs");
+  revalidatePath("/home");
+  revalidatePath(`/clubs/${clubId}`);
+  return { ok: true, name: data[0].name as string };
 }

@@ -1,76 +1,61 @@
-import Link from "next/link";
 import { requireProfile } from "@/lib/supabase/server";
-import { Icon } from "@/components/Icon";
+import { loadClubData } from "@/lib/home-data";
+import { nowShowing } from "@/lib/home-feed";
 import { SectionHeader } from "@/components/SectionHeader";
-import { Avatar } from "@/components/Avatar";
 import { EmptyState } from "@/components/EmptyState";
 import { CurtainScene } from "@/components/Scenes";
+import { ClubCard } from "@/components/ClubCard";
+import { BoxOffice, type Invite } from "@/components/BoxOffice";
 
-type ClubRow = { id: string; name: string; emoji: string; club_members: { count: number }[] };
+type Preview = { name: string; emoji: string; member_count: number };
 
-export default async function ClubsPage() {
-  const { supabase, profile } = await requireProfile();
+export default async function ClubsPage({ searchParams }: { searchParams: Promise<{ code?: string; join?: string }> }) {
+  const { code: rawCode, join } = await searchParams;
+  const { supabase, userId } = await requireProfile();
 
-  // RLS only returns clubs you're a member of.
-  const { data: clubs } = await supabase
-    .from("clubs")
-    .select("id, name, emoji, club_members(count)")
-    .order("created_at", { ascending: false })
-    .returns<ClubRow[]>();
+  // Invite links (/join/CODE) send people here with the code: name the club if it's real.
+  const code = rawCode?.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8) || null;
+  const [{ clubs, people, shows, watches }, preview] = await Promise.all([
+    loadClubData(supabase, { full: false }),
+    code
+      ? supabase
+          .rpc("preview_club", { p_code: code })
+          .maybeSingle<Preview>()
+          .then((r) => r.data)
+      : null,
+  ]);
+  const invite: Invite | null = !code
+    ? null
+    : preview
+      ? { kind: "valid", code, name: preview.name, emoji: preview.emoji, members: Number(preview.member_count) }
+      : { kind: "invalid", code };
 
   return (
     <>
-      <header className="mb-8 flex items-center gap-3">
-        <Avatar value={profile.avatar_emoji} className="size-12 ring-amber/50" emojiSize="text-2xl" />
-        <div className="min-w-0">
-          <p className="text-sm text-muted">Good evening,</p>
-          <h1 className="display truncate text-3xl">{profile.display_name}</h1>
-        </div>
-      </header>
+      <SectionHeader as="h1" eyebrow="Now showing" icon="film" title="Your clubs" />
 
-      <SectionHeader eyebrow="Now showing" icon="film" title="Your clubs" />
-
-      {!clubs?.length ? (
+      {!clubs.length ? (
         <EmptyState scene={<CurtainScene />} title="The house is dark">
-          Start a club for your friends, or join one with a ticket code.
+          No clubs yet. Grab a seat with a ticket code, or start your own below.
         </EmptyState>
       ) : (
-        <ul className="grid grid-cols-2 gap-4">
-          {clubs.map((club) => {
-            const count = club.club_members[0]?.count ?? 0;
-            return (
-              <li key={club.id}>
-                <Link
-                  href={`/clubs/${club.id}`}
-                  className="group block overflow-hidden rounded-xl bg-coal ring-1 ring-cream/10 transition duration-200
-                    hover:-translate-y-1 hover:shadow-glow focus-visible:shadow-glow focus-visible:outline-none active:scale-[0.98]"
-                >
-                  {/* the screen */}
-                  <div className="relative grid aspect-[4/3] place-items-center bg-[radial-gradient(closest-side,rgb(242_181_68/0.18),transparent)]">
-                    <span className="text-4xl drop-shadow-[0_0_14px_rgb(242_181_68/0.45)]">{club.emoji}</span>
-                  </div>
-                  <div className="border-t border-cream/8 px-3 py-2.5">
-                    <p className="display line-clamp-2 text-xl">{club.name}</p>
-                    <p className="mt-0.5 flex items-center gap-1 text-xs text-muted">
-                      <Icon name="users" className="size-3.5 text-reel" />
-                      {count} {count === 1 ? "member" : "members"}
-                    </p>
-                  </div>
-                </Link>
-              </li>
-            );
-          })}
+        <ul className="space-y-3">
+          {clubs.map((club) => (
+            <li key={club.id}>
+              <ClubCard
+                club={club}
+                emoji={club.emoji}
+                posters={club.shows.slice(0, 4).map((s) => ({ name: s.name, poster: shows.get(s.tmdbId)?.poster ?? null }))}
+                playing={nowShowing(club, watches)}
+                members={club.members.map((m) => ({ id: m.id, ...people.get(m.id)! }))}
+                me={userId}
+              />
+            </li>
+          ))}
         </ul>
       )}
 
-      <div className="mt-6 grid grid-cols-2 gap-3">
-        <Link href="/clubs/new" className="btn btn-primary">
-          <Icon name="plus" /> New club
-        </Link>
-        <Link href="/join" className="btn btn-soft">
-          <Icon name="ticket" /> Join
-        </Link>
-      </div>
+      <BoxOffice invite={invite} focus={join === "1"} />
     </>
   );
 }

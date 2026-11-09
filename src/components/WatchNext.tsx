@@ -100,7 +100,7 @@ export function WatchNext({
                   if (!member) return null; // left the club since
                   return (
                     <li key={m.member_id} className="flex items-start gap-3">
-                      <Avatar value={member.avatar} className="size-8" emojiSize="text-base" />
+                      <Avatar value={member.avatar} className="size-8" />
                       <p className="min-w-0 text-sm">
                         <span className="font-semibold">{member.name}</span>{" "}
                         <span className="text-cream/80">{m.profile}</span>
@@ -124,8 +124,8 @@ export function WatchNext({
                   return (
                     <li key={`${p.member_a}|${p.member_b}`} className="flex items-center gap-3">
                       <span className="flex shrink-0 -space-x-2" aria-hidden>
-                        <Avatar value={a.avatar} className="size-7 ring-2 ring-coal" emojiSize="text-sm" />
-                        <Avatar value={b.avatar} className="size-7 ring-2 ring-coal" emojiSize="text-sm" />
+                        <Avatar value={a.avatar} className="size-7 ring-2 ring-coal" />
+                        <Avatar value={b.avatar} className="size-7 ring-2 ring-coal" />
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-semibold">

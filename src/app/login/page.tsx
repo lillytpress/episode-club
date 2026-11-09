@@ -20,7 +20,7 @@ export default async function LoginPage({
   const DevPasswordLogin =
     process.env.NODE_ENV === "development" ? (await import("./DevPasswordLogin")).DevPasswordLogin : null;
 
-  const signupHref = destination === "/clubs" ? "/signup" : `/signup?next=${encodeURIComponent(destination)}`;
+  const signupHref = destination === "/home" ? "/signup" : `/signup?next=${encodeURIComponent(destination)}`;
 
   return (
     <AuthShell

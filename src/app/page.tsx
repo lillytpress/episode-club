@@ -11,7 +11,7 @@ const FEATURES: { icon: IconName; title: string; body: string }[] = [
 
 export default async function Landing() {
   const session = await getSession();
-  if (session) redirect("/clubs");
+  if (session) redirect("/home");
 
   return (
     <main className="safe-top mx-auto flex min-h-dvh max-w-md flex-col justify-center px-5 pb-12">

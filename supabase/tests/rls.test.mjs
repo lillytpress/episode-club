@@ -30,6 +30,11 @@ for (const f of migrations) {
   await db.exec(readFileSync(new URL(f, dir), "utf8"));
 }
 
+// 0010 moved the early user's emoji avatar onto an illustration, and new profiles default to one.
+{
+  const r = await db.query(`select avatar_emoji from public.profiles where id = '${EARLY}'`);
+  if (r.rows[0]?.avatar_emoji !== "retro-tv") throw new Error(`0010 didn't remap the early avatar: ${JSON.stringify(r.rows)}`);
+}
 const A = "aaaaaaaa-0000-4000-8000-000000000001", B = "bbbbbbbb-0000-4000-8000-000000000002", C = "cccccccc-0000-4000-8000-000000000003";
 await db.exec(`insert into auth.users values ('${A}','a@x'),('${B}','b@x'),('${C}','c@x')`);
 
