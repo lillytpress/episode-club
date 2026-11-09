@@ -2,6 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireProfile } from "@/lib/supabase/server";
 import { InviteCode } from "@/components/InviteCode";
+import { EmptyState } from "@/components/EmptyState";
+import { EmptyRowScene, ProjectorBeamScene } from "@/components/Scenes";
 import { Poster } from "@/components/Poster";
 import { Icon } from "@/components/Icon";
 import { Avatar } from "@/components/Avatar";
@@ -107,14 +109,17 @@ export default async function ClubHomePage({
         />
 
         {shows.length === 0 ? (
-          <div className="card glow py-8 text-center">
-            <Icon name="clapper" className="mx-auto size-10 text-amber" />
-            <p className="display mt-3 text-3xl">The screen is dark</p>
-            <p className="mt-1 mb-5 text-muted">Pick the club&apos;s first feature.</p>
-            <Link href={`/clubs/${club.id}/add`} className="btn btn-primary w-full">
-              <Icon name="plus" /> Add a show
-            </Link>
-          </div>
+          <EmptyState
+            scene={<ProjectorBeamScene />}
+            title="Nothing's playing yet"
+            action={
+              <Link href={`/clubs/${club.id}/add`} className="btn btn-primary w-full">
+                <Icon name="plus" /> Add a show
+              </Link>
+            }
+          >
+            Add a show to start the reel.
+          </EmptyState>
         ) : (
           <ul className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3">
             {shows.map(({ tmdb_id, shows: show }) =>
@@ -136,7 +141,7 @@ export default async function ClubHomePage({
 
       {shows.length > 0 && (
         <section className="mt-10">
-          <SectionHeader eyebrow="Coming attractions" icon="popcorn" title="What should we watch next?" />
+          <SectionHeader eyebrow="Coming up" icon="popcorn" title="What should we watch next?" />
           <WatchNext
             clubId={club.id}
             initial={savedPicks ?? null}
@@ -152,12 +157,21 @@ export default async function ClubHomePage({
       )}
 
       <section className="mt-10">
-        <SectionHeader eyebrow="Coming up" icon="ticket" title="Invite friends" />
-        <InviteCode code={club.invite_code} clubName={club.name} />
+        <SectionHeader eyebrow="Box office" icon="ticket" title="Invite friends" />
+        {members.length === 1 ? (
+          <EmptyState scene={<EmptyRowScene />} title="Save a seat for a friend">
+            It&apos;s a private screening for one so far. Hand out the ticket below.
+            <div className="mt-5 text-left">
+              <InviteCode code={club.invite_code} clubName={club.name} />
+            </div>
+          </EmptyState>
+        ) : (
+          <InviteCode code={club.invite_code} clubName={club.name} />
+        )}
       </section>
 
       <section className="mt-10">
-        <SectionHeader eyebrow="Cast" icon="users" title={`The audience · ${members.length}`} />
+        <SectionHeader eyebrow="Tonight's audience" icon="users" title={`The audience · ${members.length}`} />
         <ul className="divide-y divide-cream/8 overflow-hidden rounded-2xl bg-coal/90 ring-1 ring-cream/8">
           {members.map((m) => (
             <li key={m.user_id} className="flex items-center gap-3 px-4 py-3">

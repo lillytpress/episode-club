@@ -37,18 +37,14 @@ export function WhosWhere({
       </div>
 
       {summary.kind === "same-page" && (
-        <p
-          role="status"
-          className="mt-4 flex items-center gap-3 rounded-xl bg-amber/12 px-4 py-3 text-sm font-semibold text-amber ring-1 ring-amber/40"
-        >
-          <Icon name="popcorn" className="size-6" />
-          <span>
+        <div role="status" className="bulbs mx-1.5 mt-6 mb-2 rounded-xl bg-ink px-4 py-4 text-center ring-1 ring-amber/40">
+          <p className="display animate-flicker text-[1.6rem] text-amber drop-shadow-[0_0_10px_rgb(242_181_68/0.45)]">
             Everyone&apos;s on the same page, time to discuss!
-            <span className="block text-xs font-normal text-cream/80">
-              You&apos;ve all logged {episodeLabel(summary.episode)}.
-            </span>
-          </span>
-        </p>
+          </p>
+          <p className="mt-1 text-xs text-cream/80">
+            You&apos;ve all logged {episodeLabel(summary.episode)}.
+          </p>
+        </div>
       )}
 
       <ol className="mt-5 space-y-5">

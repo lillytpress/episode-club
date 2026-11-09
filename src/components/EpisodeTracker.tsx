@@ -1,17 +1,21 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useOptimistic, useState, useTransition } from "react";
-import { saveEpisodeWatch } from "@/lib/actions/watches";
+import { useEffect, useMemo, useOptimistic, useState, useSyncExternalStore, useTransition } from "react";
+import { catchUpTo, saveEpisodeWatch, undoCatchUp } from "@/lib/actions/watches";
 import { REVIEW_MAX } from "@/lib/reviews";
-import { computeProgress, episodeKey, episodeLabel, raceStandings } from "@/lib/progress";
+import { computeProgress, episodeKey, episodeLabel, episodesThrough, finishedByLogging, raceStandings, type EpisodeRef } from "@/lib/progress";
 import { useLiveRefresh } from "@/lib/use-live-refresh";
 import { BottomSheet } from "./BottomSheet";
 import { ClubReviews, type ClubReview } from "./ClubReviews";
+import { CurtainCall, type Celebration } from "./CurtainCall";
+import { CatchUpSheet } from "./CatchUpSheet";
 import { FormError } from "./FormError";
 import { Icon } from "./Icon";
 import { StarRating, Stars } from "./StarRating";
 import { WhosWhere, type BoardMember } from "./WhosWhere";
+import { EmptyState } from "./EmptyState";
+import { ReelScene } from "./Scenes";
 
 export type TrackerSeason = { season_number: number; name: string; episode_count: number };
 export type TrackerEpisode = {
@@ -52,6 +56,7 @@ function episodeMeta(ep: TrackerEpisode, today: string) {
 
 export function EpisodeTracker({
   tmdbId,
+  showName,
   userId,
   seasons,
   episodes,
@@ -60,6 +65,7 @@ export function EpisodeTracker({
   today,
 }: {
   tmdbId: number;
+  showName: string;
   userId: string;
   seasons: TrackerSeason[];
   episodes: TrackerEpisode[];
@@ -72,12 +78,15 @@ export function EpisodeTracker({
     [watches],
   );
   // Changes show instantly; they settle to the server's copy once the save round-trips.
-  const [entries, applyOptimistic] = useOptimistic(saved, (state, change: { key: string; entry: Entry | null }) => {
-    const next = new Map(state);
-    if (change.entry) next.set(change.key, change.entry);
-    else next.delete(change.key);
-    return next;
-  });
+  const [entries, applyOptimistic] = useOptimistic(
+    saved,
+    (state, change: { set?: [string, Entry][]; remove?: string[] }) => {
+      const next = new Map(state);
+      for (const [key, entry] of change.set ?? []) next.set(key, entry);
+      for (const key of change.remove ?? []) next.delete(key);
+      return next;
+    },
+  );
   const [, startTransition] = useTransition();
 
   const myKeys = useMemo(() => new Set(entries.keys()), [entries]);
@@ -127,6 +136,7 @@ export function EpisodeTracker({
   const [selected, setSelected] = useState<TrackerEpisode | null>(null);
   const [draft, setDraft] = useState<Draft>({ watched: false, rating: null, review: "" });
   const [error, setError] = useState<string | null>(null);
+  const [celebration, setCelebration] = useState<Celebration | null>(null);
 
   function openEpisode(ep: TrackerEpisode) {
     const entry = entries.get(episodeKey(ep));
@@ -142,11 +152,23 @@ export function EpisodeTracker({
     const review = attempt.review.trim();
     setSelected(null);
 
+    // Work out now (before the optimistic update) whether this log closes a season or the show.
+    const finished = attempt.watched ? finishedByLogging(episodes, myKeys, ep) : { season: false, show: false };
+    const ratingsAfter = (inSeason: boolean) => {
+      const ratings = [...entries]
+        .filter(([key]) => key !== episodeKey(ep) && (!inSeason || key.startsWith(`${ep.season_number}-`)) && !key.startsWith("0-"))
+        .map(([, e]) => e.rating)
+        .concat(attempt.rating)
+        .filter((r): r is number => r !== null);
+      return ratings.length ? ratings.reduce((a, b) => a + b, 0) / ratings.length : null;
+    };
+
     startTransition(async () => {
-      applyOptimistic({
-        key: episodeKey(ep),
-        entry: attempt.watched ? { rating: attempt.rating, review: review || null } : null,
-      });
+      applyOptimistic(
+        attempt.watched
+          ? { set: [[episodeKey(ep), { rating: attempt.rating, review: review || null }]] }
+          : { remove: [episodeKey(ep)] },
+      );
       const result = await saveEpisodeWatch({
         tmdbId,
         season: ep.season_number,
@@ -160,7 +182,106 @@ export function EpisodeTracker({
         setDraft(attempt);
         setError(result.error);
         setSelected(ep);
+        return;
       }
+      if (finished.show) {
+        setCelebration({ kind: "show", showName, episodes: progress.total, avgRating: ratingsAfter(false) });
+      } else if (finished.season) {
+        const count = episodes.filter((e) => e.season_number === ep.season_number).length;
+        setCelebration({ kind: "season", seasonNumber: ep.season_number, showName, episodes: count, avgRating: ratingsAfter(true) });
+      }
+    });
+  }
+
+  // ── Catch me up ──
+  const [catchUpOpen, setCatchUpOpen] = useState(false);
+  const [catchUpSheetKey, setCatchUpSheetKey] = useState(0); // remounts the sheet so it starts from your spot
+  const [caughtUp, setCaughtUp] = useState<{ target: EpisodeRef; batchId: string; added: string[]; undoUntil: number } | null>(null);
+  const [catchUpError, setCatchUpError] = useState<string | null>(null);
+  const [clock, setClock] = useState(0);
+
+  // Tick once a second while the undo window is open.
+  useEffect(() => {
+    if (!caughtUp) return;
+    const timer = setInterval(() => setClock(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [caughtUp]);
+  const undoSecondsLeft = caughtUp ? Math.max(0, Math.ceil((caughtUp.undoUntil - (clock || caughtUp.undoUntil - 30_000)) / 1000)) : 0;
+
+  // "Starting fresh or already watching?" shows once per show, until answered.
+  const freshKey = `ec:fresh-prompt:${tmdbId}`;
+  const freshAnsweredStored = useSyncExternalStore(
+    () => () => {},
+    () => {
+      try {
+        return localStorage.getItem(freshKey) === "1";
+      } catch {
+        return false;
+      }
+    },
+    () => true, // server render: don't flash the prompt before we know
+  );
+  const [freshAnsweredNow, setFreshAnsweredNow] = useState(false);
+  const hasRegularEpisodes = episodes.some((e) => e.season_number > 0);
+  const showFreshPrompt = hasRegularEpisodes && myKeys.size === 0 && !caughtUp && !freshAnsweredStored && !freshAnsweredNow;
+  function answerFresh() {
+    setFreshAnsweredNow(true);
+    try {
+      localStorage.setItem(freshKey, "1");
+    } catch {
+      /* private mode: the prompt just shows again next time */
+    }
+  }
+
+  function openCatchUp() {
+    answerFresh();
+    setCatchUpError(null);
+    setCatchUpSheetKey((k) => k + 1);
+    setCatchUpOpen(true);
+  }
+
+  function startFresh() {
+    answerFresh();
+    const firstSeason = orderedSeasons.find((s) => s.season_number > 0)?.season_number ?? 1;
+    setOpenSeasons((prev) => new Set(prev).add(firstSeason));
+    document.getElementById("episodes")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function catchUp(target: EpisodeRef) {
+    setCatchUpOpen(false);
+    setCatchUpError(null);
+    const added = episodesThrough(episodes, target)
+      .map(episodeKey)
+      .filter((k) => !entries.has(k));
+    startTransition(async () => {
+      applyOptimistic({ set: added.map((k) => [k, { rating: null, review: null }]) });
+      const result = await catchUpTo(tmdbId, target.season_number, target.episode_number);
+      if (!result.ok) {
+        setCatchUpError(result.error);
+        return;
+      }
+      const now = Date.now();
+      setClock(now);
+      setCaughtUp({ target, batchId: result.batchId, added, undoUntil: now + 30_000 });
+      // Open the season you'll pick up from next.
+      const nextUp = computeProgress(episodes, new Set([...myKeys, ...added])).next;
+      if (nextUp) setOpenSeasons((prev) => new Set(prev).add(nextUp.season_number));
+    });
+  }
+
+  function undoLastCatchUp() {
+    if (!caughtUp) return;
+    const batch = caughtUp;
+    setCaughtUp(null);
+    // Only episodes still unrated were removable; anything you rated meanwhile stays.
+    const removable = batch.added.filter((k) => {
+      const e = entries.get(k);
+      return e && e.rating === null && e.review === null;
+    });
+    startTransition(async () => {
+      applyOptimistic({ remove: removable });
+      const result = await undoCatchUp(tmdbId, batch.batchId);
+      if (!result.ok) setCatchUpError(result.error);
     });
   }
 
@@ -223,12 +344,73 @@ export function EpisodeTracker({
             style={{ width: `${pct}%` }}
           />
         </div>
+
+        {progress.left > 0 && !showFreshPrompt && (
+          <button
+            type="button"
+            onClick={openCatchUp}
+            className="mt-4 inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-amber underline decoration-amber/40 underline-offset-4 hover:decoration-amber"
+          >
+            <Icon name="film" className="size-4" /> Already watching? Catch me up
+          </button>
+        )}
+
+        {catchUpError && (
+          <div className="mt-4">
+            <FormError message={catchUpError} />
+          </div>
+        )}
       </section>
 
+      {showFreshPrompt && (
+        <section aria-labelledby="fresh-title" className="card glow mt-4 text-center">
+          <p className="eyebrow">First screening</p>
+          <h2 id="fresh-title" className="display mt-1 text-3xl">
+            Starting fresh or already watching?
+          </h2>
+          <div className="mt-5 grid gap-3">
+            <button type="button" onClick={startFresh} className="btn btn-soft">
+              Start from S1 E1
+            </button>
+            <button type="button" onClick={openCatchUp} className="btn btn-primary">
+              I&apos;m already on…
+            </button>
+          </div>
+        </section>
+      )}
+
+      {caughtUp && (
+        <section role="status" className="mt-4 rounded-2xl bg-coal/90 p-4 shadow-card ring-1 ring-amber/35">
+          <div className="flex items-start gap-3">
+            <Icon name="check" className="mt-0.5 size-5 text-amber" />
+            <p className="min-w-0 flex-1 text-sm">
+              <span className="font-semibold">You&apos;re caught up to {episodeLabel(caughtUp.target)}.</span>{" "}
+              <a href="#episodes" className="link">
+                Rate any favorites?
+              </a>
+            </p>
+            <button
+              type="button"
+              onClick={() => setCaughtUp(null)}
+              className="-m-2 grid size-10 shrink-0 place-items-center rounded-full text-muted hover:text-cream"
+            >
+              <Icon name="plus" className="size-4 rotate-45" label="Dismiss" />
+            </button>
+          </div>
+          {undoSecondsLeft > 0 && (
+            <button type="button" onClick={undoLastCatchUp} className="btn btn-soft mt-3 min-h-10 w-full text-sm">
+              Undo catch-up <span className="text-muted tabular-nums">· {undoSecondsLeft}s</span>
+            </button>
+          )}
+        </section>
+      )}
+
       {/* ── Seasons ──────────────────────────────────────────── */}
-      <section aria-label="Seasons" className="mt-8 space-y-3">
+      <section id="episodes" aria-label="Seasons" className="mt-8 scroll-mt-6 space-y-3">
         {orderedSeasons.length === 0 && (
-          <p className="card text-center text-muted">No episode listings for this show yet.</p>
+          <EmptyState scene={<ReelScene />} title="No listings yet">
+            TMDB doesn&apos;t have episodes for this show yet. Check back after it airs.
+          </EmptyState>
         )}
         {orderedSeasons.map((season) => {
           const eps = bySeason.get(season.season_number) ?? [];
@@ -412,6 +594,19 @@ export function EpisodeTracker({
           </form>
         )}
       </BottomSheet>
+
+      <CurtainCall celebration={celebration} onClose={() => setCelebration(null)} />
+
+      <CatchUpSheet
+        key={catchUpSheetKey}
+        open={catchUpOpen}
+        onClose={() => setCatchUpOpen(false)}
+        seasons={orderedSeasons}
+        episodes={episodes}
+        watchedKeys={myKeys}
+        initial={progress.furthest}
+        onConfirm={catchUp}
+      />
     </>
   );
 }

@@ -83,3 +83,29 @@ test("summary: solo and not-started", () => {
   assert.equal(raceSummary(raceStandings(eps, [racer("Lilly", "1-1")])).kind, "solo");
   assert.equal(raceSummary(raceStandings(eps, [racer("Lilly"), racer("Sam")])).kind, "not-started");
 });
+
+// ── finishing moments ───────────────────────────────────────
+import { finishedByLogging } from "./progress.ts";
+const ep = (s: number, e: number) => ({ season_number: s, episode_number: e });
+
+test("logging a season's last episode finishes the season (not the show)", () => {
+  assert.deepEqual(finishedByLogging(eps, keys("1-1", "1-2"), ep(1, 3)), { season: true, show: false });
+});
+
+test("the final unwatched episode finishes the show and its season", () => {
+  assert.deepEqual(finishedByLogging(eps, keys("1-1", "1-2", "1-3", "2-1", "2-3"), ep(2, 2)), { season: true, show: true });
+});
+
+test("no moment for re-logging, partial seasons, or specials", () => {
+  assert.deepEqual(finishedByLogging(eps, keys("1-1", "1-2", "1-3"), ep(1, 3)), { season: false, show: false });
+  assert.deepEqual(finishedByLogging(eps, keys("1-1"), ep(1, 2)), { season: false, show: false });
+  assert.deepEqual(finishedByLogging(eps, keys(), ep(0, 1)), { season: false, show: false });
+});
+
+// ── catch me up ─────────────────────────────────────────────
+import { episodesThrough } from "./progress.ts";
+
+test("episodesThrough: S1 E1 up to the target, in order, without specials", () => {
+  assert.deepEqual(episodesThrough(eps, ep(2, 2)).map(episodeLabel), ["S1 E1", "S1 E2", "S1 E3", "S2 E1", "S2 E2"]);
+  assert.deepEqual(episodesThrough(eps, ep(1, 1)).map(episodeLabel), ["S1 E1"]);
+});

@@ -177,5 +177,32 @@ r = await as(B, `select model from public.club_recommendations`); check("members
 r = await as(C, `select * from public.club_recommendations`); check("non-members can't", r.rows?.length === 0, r);
 r = await as(B, `update public.club_recommendations set result = '{}' returning club_id`); check("members cannot edit AI results", !!r.error || r.rows?.length === 0, r);
 
+// ── 0007 catch me up ─────────────────────────────────────────
+await as("service", `insert into public.seasons (tmdb_id, season_number, name, episode_count) values (95396, 2, 'Season 2', 2)`);
+await as("service", `insert into public.episodes (tmdb_id, season_number, episode_number, name) values (95396, 2, 1, 'Hello, Ms. Cobel'), (95396, 2, 2, 'Goodbye, Mrs. Selvig')`);
+// B so far: S1E2 rated 4. A: S1E1 (rated, "Secret twist") and S1E2.
+r = await as(B, `select public.catch_up_to(95396, 2, 1) res`);
+const batch = r.rows?.[0]?.res;
+check("catch-up adds only the missing episodes up to S2E1", batch?.added === 2, r);
+r = await as(B, `select season_number s, episode_number e, catch_up_batch is not null tagged from public.episode_watches where user_id = '${B}' order by 1, 2`);
+check("specials skipped; S1E1 + S2E1 tagged; S1E2 untouched", JSON.stringify(r.rows?.map((x) => [x.s, x.e, x.tagged])) === "[[1,1,true],[1,2,false],[2,1,true]]", r);
+r = await as(B, `select rating from public.episode_reviews where user_id = '${B}' and season_number = 1 and episode_number = 2`);
+check("catch-up never overwrites an existing rating", r.rows?.[0]?.rating === 4, r);
+r = await as(B, `select count(*)::int n from public.episode_reviews where user_id = '${B}'`);
+check("catch-up creates no ratings or reviews", r.rows?.[0]?.n === 1, r);
+r = await as(B, `select review from public.episode_reviews where user_id = '${A}' and season_number = 1 and episode_number = 1`);
+check("caught-up episodes unlock clubmates' reviews", r.rows?.[0]?.review === "Secret twist", r);
+r = await as(B, `select public.catch_up_to(95396, 0, 1)`); check("can't catch up to a special", !!r.error, r);
+r = await as(B, `select public.catch_up_to(95396, 9, 9)`); check("can't catch up to a missing episode", !!r.error, r);
+r = await as(null, `select public.catch_up_to(95396, 1, 1)`); check("anon cannot catch up", !!r.error, r);
+
+await as(B, LOG(2, 1, true, 5, null)); // B rates a caught-up episode → it's theirs now
+r = await as(A, `select public.undo_catch_up('${batch?.batch_id}') n`); check("someone else's undo removes nothing", r.rows?.[0]?.n === 0, r);
+r = await as(B, `select public.undo_catch_up('${batch?.batch_id}') n`); check("undo removes only unrated batch rows", r.rows?.[0]?.n === 1, r);
+r = await as(B, `select season_number s, episode_number e from public.episode_watches where user_id = '${B}' order by 1, 2`);
+check("rated and earlier-logged episodes survive undo", JSON.stringify(r.rows?.map((x) => [x.s, x.e])) === "[[1,2],[2,1]]", r);
+r = await as(B, `select count(*)::int n from public.episode_reviews where user_id = '${A}' and season_number = 1 and episode_number = 1`);
+check("undo locks those reviews again", r.rows?.[0]?.n === 0, r);
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

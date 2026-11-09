@@ -178,6 +178,7 @@ export default async function ShowPage({
 
       <EpisodeTracker
         tmdbId={show.tmdb_id}
+        showName={show.name}
         userId={userId}
         seasons={seasons ?? []}
         episodes={episodes}

@@ -7,7 +7,9 @@ import type { ShowSearchHit } from "@/lib/tmdb-map";
 import { Poster } from "./Poster";
 import { FormError } from "./FormError";
 import { Icon } from "./Icon";
-import { Leader } from "./Leader";
+import { EmptyState } from "./EmptyState";
+import { ReelScene, StaticTvScene } from "./Scenes";
+import { PosterGridSkeleton } from "./Skeletons";
 
 type Status = "idle" | "loading" | "done" | "error";
 
@@ -90,24 +92,24 @@ export function ShowSearch({ clubId, existingIds }: { clubId: string; existingId
       <FormError message={error} />
 
       {!hasQuery && (
-        <div className="card glow mt-3 py-8 text-center">
-          <Icon name="clapper" className="mx-auto size-10 text-amber" />
-          <p className="display mt-3 text-3xl">What&apos;s on next?</p>
-          <p className="text-muted">Search for a show to put it on the bill.</p>
+        <div className="mt-3">
+          <EmptyState scene={<ReelScene />} title="What's on next?">
+            Search for a show to put it on the bill.
+          </EmptyState>
         </div>
       )}
 
       {hasQuery && status === "loading" && results.length === 0 && (
-        <div className="mt-10">
-          <Leader label="Rolling film" size="size-24" />
+        <div className="mt-3">
+          <PosterGridSkeleton count={6} label="Searching" />
         </div>
       )}
 
       {hasQuery && status === "done" && results.length === 0 && (
-        <div className="card mt-3 py-8 text-center">
-          <Icon name="signal" className="mx-auto size-10 text-muted" />
-          <p className="display mt-3 text-3xl">No signal</p>
-          <p className="text-muted">Nothing matched. Try a different spelling?</p>
+        <div className="mt-3">
+          <EmptyState scene={<StaticTvScene />} title="No signal">
+            Nothing matched. Try a different spelling?
+          </EmptyState>
         </div>
       )}
 

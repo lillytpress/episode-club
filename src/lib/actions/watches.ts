@@ -55,3 +55,37 @@ export async function saveEpisodeWatch(input: SaveWatchInput): Promise<SaveWatch
   revalidatePath(`/shows/${tmdbId}`);
   return { ok: true };
 }
+
+export type CatchUpResult = { ok: true; batchId: string; added: number } | { ok: false; error: string };
+
+/** Marks every regular episode up to and including S{season}E{episode} watched (no ratings). */
+export async function catchUpTo(tmdbId: number, season: number, episode: number): Promise<CatchUpResult> {
+  if (!isNonNegInt(tmdbId) || tmdbId === 0 || !isNonNegInt(season) || season === 0 || !isNonNegInt(episode)) {
+    return { ok: false, error: "Pick an episode from a regular season." };
+  }
+  const supabase = await createClient();
+  const { data: claims } = await supabase.auth.getClaims();
+  if (!claims?.claims?.sub) return { ok: false, error: "Please sign in again." };
+
+  const { data, error } = await supabase.rpc("catch_up_to", { p_tmdb_id: tmdbId, p_season: season, p_episode: episode });
+  if (error || !data) {
+    console.error("[catchUpTo] failed:", error);
+    return { ok: false, error: error?.code === "P0002" ? "That episode isn't in our listings." : "Couldn't catch you up. Try again?" };
+  }
+  revalidatePath(`/shows/${tmdbId}`);
+  const { batch_id, added } = data as { batch_id: string; added: number };
+  return { ok: true, batchId: batch_id, added };
+}
+
+/** Removes only the episodes one catch-up batch added (and that haven't been logged since). */
+export async function undoCatchUp(tmdbId: number, batchId: string): Promise<SaveWatchResult> {
+  if (!isNonNegInt(tmdbId) || !/^[0-9a-f-]{36}$/i.test(batchId)) return { ok: false, error: "Nothing to undo." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("undo_catch_up", { p_batch: batchId });
+  if (error) {
+    console.error("[undoCatchUp] failed:", error);
+    return { ok: false, error: "Couldn't undo that. Try again?" };
+  }
+  revalidatePath(`/shows/${tmdbId}`);
+  return { ok: true };
+}

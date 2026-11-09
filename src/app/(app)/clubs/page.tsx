@@ -3,6 +3,8 @@ import { requireProfile } from "@/lib/supabase/server";
 import { Icon } from "@/components/Icon";
 import { SectionHeader } from "@/components/SectionHeader";
 import { Avatar } from "@/components/Avatar";
+import { EmptyState } from "@/components/EmptyState";
+import { CurtainScene } from "@/components/Scenes";
 
 type ClubRow = { id: string; name: string; emoji: string; club_members: { count: number }[] };
 
@@ -29,11 +31,9 @@ export default async function ClubsPage() {
       <SectionHeader eyebrow="Now showing" icon="film" title="Your clubs" />
 
       {!clubs?.length ? (
-        <div className="card glow py-8 text-center">
-          <Icon name="seat" className="mx-auto size-10 text-amber" />
-          <p className="display mt-3 text-3xl">The house is empty</p>
-          <p className="mt-1 text-muted">Start a club for your friends, or join one with a ticket code.</p>
-        </div>
+        <EmptyState scene={<CurtainScene />} title="The house is dark">
+          Start a club for your friends, or join one with a ticket code.
+        </EmptyState>
       ) : (
         <ul className="grid grid-cols-2 gap-4">
           {clubs.map((club) => {

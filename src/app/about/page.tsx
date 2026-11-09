@@ -6,7 +6,7 @@ export const metadata = { title: "About · Episode Club" };
 
 export default function AboutPage() {
   return (
-    <main className="mx-auto max-w-md px-5 py-10">
+    <main className="safe-top mx-auto max-w-md px-5 pb-10">
       <BackLink href="/">Episode Club</BackLink>
 
       <header className="glow mt-4">

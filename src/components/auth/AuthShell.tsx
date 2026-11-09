@@ -17,7 +17,7 @@ export function AuthShell({
   footer?: React.ReactNode;
 }) {
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-5 py-10">
+    <main className="safe-top mx-auto flex min-h-dvh max-w-md flex-col justify-center px-5 pb-10">
       <Link href="/" className="display mb-6 flex items-center justify-center gap-2 text-2xl text-cream">
         <Icon name="tv" className="size-6 text-amber" /> Episode <span className="text-amber">Club</span>
       </Link>

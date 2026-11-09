@@ -8,6 +8,7 @@ import { Avatar } from "./Avatar";
 import { FormError } from "./FormError";
 import { Icon } from "./Icon";
 import { Poster } from "./Poster";
+import { PosterSkeleton } from "./Skeletons";
 
 export type SavedWatchNext = { result: WatchNextResult; model: string; generated_at: string };
 type Member = { id: string; name: string; avatar: string | null };
@@ -56,7 +57,22 @@ export function WatchNext({
 
   return (
     <div className="card glow">
-      {!result ? (
+      {loading && !result ? (
+        <ul className="space-y-5" role="status" aria-label="Claude is picking shows">
+          {[0, 1, 2].map((i) => (
+            <li key={i} className="flex gap-4" aria-hidden>
+              <div className="w-20 shrink-0">
+                <PosterSkeleton lines={0} />
+              </div>
+              <div className="flex-1 pt-1">
+                <div className="shimmer h-4 w-2/3 rounded" />
+                <div className="shimmer mt-2.5 h-3 w-full rounded" />
+                <div className="shimmer mt-1.5 h-3 w-5/6 rounded" />
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : !result ? (
         <div className="text-center">
           <Icon name="popcorn" className="mx-auto size-10 text-amber" />
           <p className="mt-3 text-muted">

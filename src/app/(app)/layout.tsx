@@ -5,7 +5,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const { profile } = await requireProfile();
   return (
     <>
-      <main className="mx-auto max-w-md px-4 pt-6 pb-32">{children}</main>
+      <main className="safe-top mx-auto max-w-md px-4 pb-32">{children}</main>
       <BottomNav avatar={profile.avatar_emoji} />
     </>
   );

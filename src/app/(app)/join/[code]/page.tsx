@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { requireProfile } from "@/lib/supabase/server";
 import { JoinForm } from "@/components/JoinForm";
 import { Icon } from "@/components/Icon";
+import { EmptyState } from "@/components/EmptyState";
+import { StaticTvScene } from "@/components/Scenes";
 
 type Preview = { name: string; emoji: string; member_count: number };
 
@@ -15,11 +17,15 @@ export default async function JoinByLinkPage({ params }: { params: Promise<{ cod
 
   if (!preview) {
     return (
-      <div className="card mt-10 py-8 text-center">
-        <Icon name="signal" className="mx-auto size-10 text-muted" />
-        <h1 className="display mt-3 text-4xl">No signal</h1>
-        <p className="mt-1 text-muted">That invite doesn&apos;t match a club. Ask your friend for a fresh code.</p>
-        <Link href="/join" className="btn btn-soft mt-5 w-full">Enter a code</Link>
+      <div className="mt-10">
+        <EmptyState
+          as="h1"
+          scene={<StaticTvScene />}
+          title="No signal"
+          action={<Link href="/join" className="btn btn-soft w-full">Enter a code</Link>}
+        >
+          That invite doesn&apos;t match a club. Ask your friend for a fresh code.
+        </EmptyState>
       </div>
     );
   }

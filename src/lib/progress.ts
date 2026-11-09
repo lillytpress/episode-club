@@ -87,3 +87,32 @@ export function raceSummary(standings: Standing[]): RaceSummary {
     ? { kind: "ahead", leader: leader.name, trailer: trailer.name, gap }
     : { kind: "level", watched: leader.progress.watched };
 }
+
+// ── Finishing moments ───────────────────────────────────────
+
+/**
+ * Did logging `ep` just finish its season, or the whole show? Only true on the transition
+ * (the episode wasn't watched before), and never for Specials.
+ */
+export function finishedByLogging(
+  episodes: EpisodeRef[],
+  watchedBefore: ReadonlySet<string>,
+  ep: EpisodeRef,
+): { season: boolean; show: boolean } {
+  const none = { season: false, show: false };
+  if (ep.season_number <= 0 || watchedBefore.has(episodeKey(ep))) return none;
+  const after = new Set(watchedBefore).add(episodeKey(ep));
+  const regular = episodes.filter((e) => e.season_number > 0);
+  const season = regular.filter((e) => e.season_number === ep.season_number);
+  return {
+    season: season.length > 0 && season.every((e) => after.has(episodeKey(e))),
+    show: regular.length > 0 && regular.every((e) => after.has(episodeKey(e))),
+  };
+}
+
+/** Regular-season episodes from S1 E1 up to and including `target`, in order (Specials skipped). */
+export function episodesThrough<T extends EpisodeRef>(episodes: T[], target: EpisodeRef): T[] {
+  return episodes
+    .filter((e) => e.season_number > 0 && byOrder(e, target) <= 0)
+    .sort(byOrder);
+}

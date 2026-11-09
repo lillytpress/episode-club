@@ -15,7 +15,7 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
   if (session.profile?.display_name) redirect(destination);
 
   return (
-    <main className="mx-auto max-w-md px-5 py-10">
+    <main className="safe-top mx-auto max-w-md px-5 pb-10">
       <div className="glow text-center">
         <span className="mx-auto grid size-12 place-items-center rounded-full bg-amber/10 text-amber ring-1 ring-amber/30">
           <Icon name="clapper" className="size-6" />

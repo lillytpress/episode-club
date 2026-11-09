@@ -14,7 +14,7 @@ export default async function Landing() {
   if (session) redirect("/clubs");
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-5 py-12">
+    <main className="safe-top mx-auto flex min-h-dvh max-w-md flex-col justify-center px-5 pb-12">
       <div className="glow">
         <div className="marquee text-center">
           <p className="eyebrow flex items-center justify-center gap-2">
