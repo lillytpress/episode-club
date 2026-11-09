@@ -3,6 +3,11 @@ import { requireProfile } from "@/lib/supabase/server";
 import { episodeKey } from "@/lib/progress";
 import { Poster } from "@/components/Poster";
 import { BackLink } from "@/components/SectionHeader";
+import { ShowMenu } from "@/components/ShowMenu";
+import { RestoreShowButton } from "@/components/RestoreShowButton";
+import { Icon } from "@/components/Icon";
+import { Avatar } from "@/components/Avatar";
+import { LocalDate } from "@/components/LocalDate";
 import {
   EpisodeTracker,
   type ClubContext,
@@ -19,8 +24,14 @@ type Show = {
   status: string | null;
 };
 
-type ClubLink = { club_id: string; clubs: { id: string; name: string; emoji: string } | null };
-type MemberRow = { user_id: string; profiles: { display_name: string | null; avatar_emoji: string } | null };
+type ClubLink = {
+  club_id: string;
+  added_by: string;
+  added_at: string;
+  archived_at: string | null;
+  clubs: { id: string; name: string; emoji: string } | null;
+};
+type MemberRow = { user_id: string; role: "owner" | "member"; profiles: { display_name: string | null; avatar_emoji: string } | null };
 type WatchRow = { user_id: string; season_number: number; episode_number: number };
 type HiddenRow = { season_number: number; episode_number: number; hidden: number };
 type ReviewRow = WatchRow & { rating: number | null; review: string | null };
@@ -77,7 +88,7 @@ export default async function ShowPage({
     // RLS: only clubs you're in. Newest first, so the default is the club that most recently added it.
     supabase
       .from("club_shows")
-      .select("club_id, clubs(id, name, emoji)")
+      .select("club_id, added_by, added_at, archived_at, clubs(id, name, emoji)")
       .eq("tmdb_id", tmdbId)
       .order("added_at", { ascending: false })
       .returns<ClubLink[]>(),
@@ -91,11 +102,20 @@ export default async function ShowPage({
   const { data: memberRows } = club
     ? await supabase
         .from("club_members")
-        .select("user_id, profiles(display_name, avatar_emoji)")
+        .select("user_id, role, profiles(display_name, avatar_emoji)")
         .eq("club_id", club.id)
         .returns<MemberRow[]>()
     : { data: null };
   const memberIds = memberRows?.length ? memberRows.map((m) => m.user_id) : [userId];
+
+  // Remove/restore: the UI mirrors the RLS rules in migration 0008 (the database enforces them).
+  const link = club ? (clubLinks ?? []).find((l) => l.club_id === club.id) : undefined;
+  const isHost = !!memberRows?.some((m) => m.user_id === userId && m.role === "owner");
+  const archived = !!link?.archived_at;
+  const canRemove = !!club && !archived && (isHost || link?.added_by === userId);
+  // Who put it on the bill. Someone who's since left the club can't be looked up any more.
+  const adder = link ? memberRows?.find((m) => m.user_id === link.added_by) : undefined;
+  const adderName = !link ? null : link.added_by === userId ? "you" : (adder?.profiles?.display_name ?? "a former member");
 
   // RLS decides what comes back: everyone's progress, but only the reviews you've unlocked.
   const [watchRows, reviewRows, { data: hiddenRows }] = await Promise.all([
@@ -163,18 +183,46 @@ export default async function ShowPage({
     <>
       <BackLink href={club ? `/clubs/${club.id}` : "/clubs"}>{club ? club.name : "Clubs"}</BackLink>
 
-      <header className="mt-4 flex items-end gap-4">
+      <header className="relative mt-4 flex items-end gap-4">
         <div className="w-24 shrink-0">
           <Poster path={show.poster_path} title={show.name} size="w185" />
         </div>
-        <div className="min-w-0 pb-1">
-          <p className="eyebrow">Now screening</p>
+        <div className={`min-w-0 pb-1 ${canRemove ? "pr-11" : ""}`}>
+          <p className="eyebrow">{archived ? "Watched together" : "Now screening"}</p>
           <h1 className="display mt-1.5 text-4xl text-balance">{show.name}</h1>
           {(year || show.status) && (
             <p className="mt-1 text-sm text-muted">{[year, show.status].filter(Boolean).join(" · ")}</p>
           )}
+          {link && adderName && (
+            <p className="mt-2 flex items-center gap-1.5 text-xs text-cream/60">
+              <Avatar value={adder?.profiles?.avatar_emoji} className="size-5" emojiSize="text-[0.65rem]" />
+              <span className="min-w-0 truncate">
+                Added by {adderName} · <LocalDate iso={link.added_at} />
+              </span>
+            </p>
+          )}
         </div>
+        {canRemove && club && (
+          <div className="absolute top-0 right-0">
+            <ShowMenu clubId={club.id} tmdbId={show.tmdb_id} showName={show.name} />
+          </div>
+        )}
       </header>
+
+      {archived && club && (
+        <div className="mt-5 flex items-center gap-3 rounded-xl bg-coal/90 px-4 py-3 ring-1 ring-cream/10">
+          <Icon name="film" className="size-5 shrink-0 text-muted" />
+          <p className="min-w-0 flex-1 text-sm text-muted">
+            On {club.emoji} {club.name}&apos;s <span className="text-cream">Watched together</span> shelf. Your logs and
+            reviews are all still here.
+          </p>
+          {isHost && (
+            <div className="shrink-0">
+              <RestoreShowButton clubId={club.id} tmdbId={show.tmdb_id} className="btn btn-soft min-h-9 px-3 text-xs" />
+            </div>
+          )}
+        </div>
+      )}
 
       <EpisodeTracker
         tmdbId={show.tmdb_id}

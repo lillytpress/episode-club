@@ -13,7 +13,7 @@ export default async function AddShowPage({ params }: { params: Promise<{ clubId
   const { supabase } = await requireProfile();
   const [{ data: club }, { data: shows }] = await Promise.all([
     supabase.from("clubs").select("id, name, emoji").eq("id", clubId).maybeSingle(),
-    supabase.from("club_shows").select("tmdb_id").eq("club_id", clubId),
+    supabase.from("club_shows").select("tmdb_id").eq("club_id", clubId).is("archived_at", null),
   ]);
   if (!club) notFound();
 

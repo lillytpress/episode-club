@@ -30,12 +30,66 @@ export async function addShowToClub(clubId: string, tmdbId: number): Promise<Add
   }
 
   const { error } = await supabase.from("club_shows").insert({ club_id: clubId, tmdb_id: tmdbId, added_by: userId });
-  if (error?.code === "23505") return { ok: true, alreadyAdded: true };
+  if (error?.code === "23505") {
+    // Already in the club, or sitting on the "Watched together" shelf.
+    const { data: existing } = await supabase
+      .from("club_shows")
+      .select("archived_at")
+      .eq("club_id", clubId)
+      .eq("tmdb_id", tmdbId)
+      .maybeSingle();
+    if (existing?.archived_at) {
+      return { ok: false, error: "That one's on the Watched together shelf. The host can restore it." };
+    }
+    return { ok: true, alreadyAdded: true };
+  }
   if (error) {
     console.error("[addShowToClub] insert failed:", error);
     return { ok: false, error: "Couldn't add it to the club. Try again?" };
   }
 
   revalidatePath(`/clubs/${clubId}`);
+  return { ok: true };
+}
+
+export type ShelfResult = { ok: true } | { ok: false; error: string };
+
+/** Moves a show to the club's "Watched together" shelf. RLS allows the host or whoever added it. */
+export async function archiveClubShow(clubId: string, tmdbId: number): Promise<ShelfResult> {
+  if (!UUID_RE.test(clubId) || !Number.isInteger(tmdbId) || tmdbId <= 0) return { ok: false, error: "That show can't be removed." };
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("club_shows")
+    .update({ archived_at: new Date().toISOString() }) // the database stamps the real time and who did it
+    .eq("club_id", clubId)
+    .eq("tmdb_id", tmdbId)
+    .is("archived_at", null)
+    .select("tmdb_id");
+  if (error || !data?.length) {
+    if (error) console.error("[archiveClubShow] failed:", error);
+    return { ok: false, error: "Only the host or whoever added this show can remove it." };
+  }
+  revalidatePath(`/clubs/${clubId}`);
+  revalidatePath(`/shows/${tmdbId}`);
+  return { ok: true };
+}
+
+/** Puts an archived show back on the bill. RLS allows only the host. */
+export async function restoreClubShow(clubId: string, tmdbId: number): Promise<ShelfResult> {
+  if (!UUID_RE.test(clubId) || !Number.isInteger(tmdbId) || tmdbId <= 0) return { ok: false, error: "That show can't be restored." };
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("club_shows")
+    .update({ archived_at: null })
+    .eq("club_id", clubId)
+    .eq("tmdb_id", tmdbId)
+    .not("archived_at", "is", null)
+    .select("tmdb_id");
+  if (error || !data?.length) {
+    if (error) console.error("[restoreClubShow] failed:", error);
+    return { ok: false, error: "Only the club host can restore shows." };
+  }
+  revalidatePath(`/clubs/${clubId}`);
+  revalidatePath(`/shows/${tmdbId}`);
   return { ok: true };
 }

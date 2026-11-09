@@ -204,5 +204,24 @@ check("rated and earlier-logged episodes survive undo", JSON.stringify(r.rows?.m
 r = await as(B, `select count(*)::int n from public.episode_reviews where user_id = '${A}' and season_number = 1 and episode_number = 1`);
 check("undo locks those reviews again", r.rows?.[0]?.n === 0, r);
 
+// ── 0008 archive (remove) club shows ─────────────────────────
+// club2: A is host and added Severance (95396). B adds the seed show (1399).
+await as(B, `insert into public.club_shows (club_id, tmdb_id, added_by) values ('${club2.id}', 1399, '${B}')`);
+const ARCHIVE = (tmdb) => `update public.club_shows set archived_at = now() where club_id = '${club2.id}' and tmdb_id = ${tmdb} and archived_at is null returning archived_by`;
+const RESTORE = (tmdb) => `update public.club_shows set archived_at = null where club_id = '${club2.id}' and tmdb_id = ${tmdb} returning archived_by`;
+r = await as(B, ARCHIVE(95396)); check("member can't remove a show someone else added", !!r.error || r.rows?.length === 0, r);
+r = await as(C, ARCHIVE(1399)); check("non-member can't remove shows", !!r.error || r.rows?.length === 0, r);
+r = await as(B, `update public.club_shows set archived_at = now(), archived_by = '${A}' where club_id = '${club2.id}' and tmdb_id = 1399 returning archived_by`);
+check("the member who added a show can remove it, stamped as themselves", r.rows?.[0]?.archived_by === B, r);
+r = await as(B, RESTORE(1399)); check("only the host can restore", !!r.error || r.rows?.length === 0, r);
+r = await as(A, RESTORE(1399)); check("host restores (stamp cleared)", r.rows?.length === 1 && r.rows[0].archived_by === null, r);
+r = await as(A, ARCHIVE(95396)); check("host can remove any show", r.rows?.[0]?.archived_by === A, r);
+r = await as(B, `select review from public.episode_reviews where user_id = '${A}' and tmdb_id = 95396 and season_number = 1 and episode_number = 2`);
+check("archiving keeps logs, ratings and unlocked reviews", r.rows?.[0]?.review === "Shared ep", r);
+r = await as(B, `select archived_at is not null archived from public.club_shows where club_id = '${club2.id}' and tmdb_id = 95396`);
+check("members still see archived shows (for the shelf)", r.rows?.[0]?.archived === true, r);
+r = await as(B, `update public.club_shows set added_by = '${B}' where club_id = '${club2.id}' and tmdb_id = 95396`); check("nobody can rewrite who added a show", !!r.error, r);
+r = await as(A, `delete from public.club_shows where club_id = '${club2.id}' returning tmdb_id`); check("shows can't be deleted, only archived", !!r.error || r.rows?.length === 0, r);
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

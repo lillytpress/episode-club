@@ -9,6 +9,8 @@ import { Icon } from "@/components/Icon";
 import { Avatar } from "@/components/Avatar";
 import { Notice } from "@/components/FormError";
 import { BackLink, SectionHeader } from "@/components/SectionHeader";
+import { RestoreShowButton } from "@/components/RestoreShowButton";
+import { AdderBadge } from "@/components/AdderBadge";
 import { WatchNext, type SavedWatchNext } from "@/components/WatchNext";
 
 type Member = {
@@ -27,6 +29,9 @@ type Club = {
 
 type ClubShow = {
   tmdb_id: number;
+  added_by: string;
+  archived_at: string | null;
+  archived_by: string | null;
   shows: { name: string; poster_path: string | null; number_of_seasons: number; number_of_episodes: number } | null;
 };
 
@@ -56,11 +61,15 @@ export default async function ClubHomePage({
 
   const { data: showRows } = await supabase
     .from("club_shows")
-    .select("tmdb_id, shows(name, poster_path, number_of_seasons, number_of_episodes)")
+    .select("tmdb_id, added_by, archived_at, archived_by, shows(name, poster_path, number_of_seasons, number_of_episodes)")
     .eq("club_id", club.id)
     .order("added_at", { ascending: false })
     .returns<ClubShow[]>();
-  const shows = showRows ?? [];
+  // On the bill vs. the "Watched together" shelf (archived, most recently removed first).
+  const shows = (showRows ?? []).filter((s) => !s.archived_at);
+  const shelf = (showRows ?? [])
+    .filter((s) => s.archived_at)
+    .sort((a, b) => b.archived_at!.localeCompare(a.archived_at!));
 
   // Saved AI picks (RLS: members only). Generated on demand via the Refresh button, never on page load.
   const { data: savedPicks } = await supabase
@@ -70,6 +79,11 @@ export default async function ClubHomePage({
     .maybeSingle<SavedWatchNext>();
   const renderedAt = new Date().getTime(); // for "updated 3 hr ago"; the client takes over after a refresh
 
+  const isHost = club.club_members.some((m) => m.user_id === userId && m.role === "owner");
+  // Names for "Added by" / "Removed by". Someone who has left the club can't be looked up.
+  const memberById = new Map(club.club_members.map((m) => [m.user_id, m.profiles]));
+  const nameOf = (id: string | null) =>
+    !id ? null : id === userId ? "you" : (memberById.get(id)?.display_name ?? "a former member");
   const members = [...club.club_members].sort((a, b) => (a.role === "owner" ? -1 : b.role === "owner" ? 1 : 0));
 
   return (
@@ -122,9 +136,10 @@ export default async function ClubHomePage({
           </EmptyState>
         ) : (
           <ul className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3">
-            {shows.map(({ tmdb_id, shows: show }) =>
+            {shows.map(({ tmdb_id, added_by, shows: show }) =>
               show ? (
-                <li key={tmdb_id} className="group">
+                <li key={tmdb_id} className="group relative">
+                  <AdderBadge name={nameOf(added_by)!} avatar={memberById.get(added_by)?.avatar_emoji ?? null} />
                   <Link href={`/shows/${tmdb_id}?club=${club.id}`} className="block rounded-lg outline-none">
                     <Poster path={show.poster_path} title={show.name} />
                     <p className="mt-2.5 line-clamp-2 text-sm font-semibold leading-snug">{show.name}</p>
@@ -189,6 +204,38 @@ export default async function ClubHomePage({
           ))}
         </ul>
       </section>
+
+      {shelf.length > 0 && (
+        <section className="mt-12">
+          <SectionHeader eyebrow="The archive" icon="film" title="Watched together" />
+          <p className="-mt-2 mb-4 text-sm text-muted">
+            Off the bill, but every log, rating and review is still here.
+            {!isHost && " Only the host can bring a show back."}
+          </p>
+          <ul className="grid grid-cols-3 gap-x-3 gap-y-5">
+            {shelf.map(({ tmdb_id, archived_by, shows: show }) =>
+              show ? (
+                <li key={tmdb_id} className="group">
+                  <Link href={`/shows/${tmdb_id}?club=${club.id}`} className="block rounded-lg outline-none">
+                    <div className="opacity-75 grayscale-[35%] transition group-hover:opacity-100 group-hover:grayscale-0">
+                      <Poster path={show.poster_path} title={show.name} size="w185" />
+                    </div>
+                    <p className="mt-2 line-clamp-2 text-xs font-semibold leading-snug text-cream/85">{show.name}</p>
+                  </Link>
+                  <p className="mt-0.5 truncate text-[0.7rem] text-cream/55">
+                    {archived_by ? `Removed by ${nameOf(archived_by)}` : "Removed"}
+                  </p>
+                  {isHost && (
+                    <div className="mt-2">
+                      <RestoreShowButton clubId={club.id} tmdbId={tmdb_id} />
+                    </div>
+                  )}
+                </li>
+              ) : null,
+            )}
+          </ul>
+        </section>
+      )}
     </>
   );
 }
