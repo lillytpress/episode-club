@@ -3,7 +3,9 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { isAvatarId } from "@/lib/avatars";
+import { DELETE_CONFIRM_WORD, isDeleteConfirmed } from "@/lib/account";
 import { safeNext } from "@/lib/safe-next";
 import { passwordProblem, passwordUpdateMessage } from "@/lib/password";
 
@@ -109,6 +111,36 @@ export async function saveAvatar(avatarId: string): Promise<AvatarResult> {
   // Re-render every page (headers, member lists, the nav) with the new face.
   revalidatePath("/", "layout");
   return { ok: true };
+}
+
+export type DeleteAccountResult = { ok: false; error: string };
+
+/**
+ * Permanently deletes the signed-in user's account (migration 0012): hands off clubs they host,
+ * deletes clubs they're alone in, and removes their logs, ratings and reviews. Then signs them out.
+ */
+export async function deleteAccount(confirm: string): Promise<DeleteAccountResult> {
+  // Checked again here, not just in the browser.
+  if (!isDeleteConfirmed(confirm)) {
+    return { ok: false, error: `Type ${DELETE_CONFIRM_WORD} to confirm.` };
+  }
+
+  const supabase = await createClient();
+  const { data: claims } = await supabase.auth.getClaims();
+  const userId = claims?.claims?.sub;
+  if (!userId) return { ok: false, error: "You're signed out. Log in again to delete your account." };
+
+  // The id comes from the verified session, never from the request. Only service_role may run this.
+  const { error } = await createAdminClient().rpc("delete_account", { p_user_id: userId });
+  if (error) {
+    console.error("[deleteAccount] delete_account failed:", error);
+    return { ok: false, error: "Couldn't delete your account. Nothing was changed. Try again?" };
+  }
+
+  // The account is gone; clear this browser's session cookies without asking the server about it.
+  await supabase.auth.signOut({ scope: "local" });
+  revalidatePath("/", "layout");
+  redirect("/login?deleted=1");
 }
 
 /** Used by /set-password: after "Forgot password?", or to change it from the profile page. */

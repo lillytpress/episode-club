@@ -119,7 +119,7 @@ export function ActivityFeed({
           key={`${e.kind}:${e.userId}:${"tmdbId" in e ? e.tmdbId : ""}:${e.clubId}:${e.at}:${"episode" in e ? episodeKey(e.episode) : ""}`}
           event={e}
           me={me}
-          person={people.get(e.userId)}
+          person={e.userId ? people.get(e.userId) : undefined}
           showName={"tmdbId" in e ? (shows.get(e.tmdbId)?.name ?? "a show") : null}
           clubName={clubs.find((c) => c.id === e.clubId)?.name ?? "the club"}
           rating={e.kind === "logged" && e.count === 1 ? ratings.get(`${e.userId}:${e.tmdbId}:${episodeKey(e.episode)}`) : undefined}

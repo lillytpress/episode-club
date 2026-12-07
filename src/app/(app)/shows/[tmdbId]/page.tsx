@@ -26,7 +26,7 @@ type Show = {
 
 type ClubLink = {
   club_id: string;
-  added_by: string;
+  added_by: string | null; // null: added by someone who deleted their account
   added_at: string;
   archived_at: string | null;
   clubs: { id: string; name: string; emoji: string } | null;
