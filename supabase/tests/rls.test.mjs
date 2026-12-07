@@ -228,5 +228,24 @@ check("members still see archived shows (for the shelf)", r.rows?.[0]?.archived 
 r = await as(B, `update public.club_shows set added_by = '${B}' where club_id = '${club2.id}' and tmdb_id = 95396`); check("nobody can rewrite who added a show", !!r.error, r);
 r = await as(A, `delete from public.club_shows where club_id = '${club2.id}' returning tmdb_id`); check("shows can't be deleted, only archived", !!r.error || r.rows?.length === 0, r);
 
+// ── 0011 show mixtapes ───────────────────────────────────────
+// club2 = A (host) + B, with Severance (95396) on the bill. C is in no club with them.
+const TAPE = (club, tmdb, title, remix = false) =>
+  `insert into public.show_mixtapes (club_id, tmdb_id, title, tagline, tracks, input_hash, model, remix, created_by)
+   values ('${club}', ${tmdb}, '${title}', 'A tagline', '[]', 'hash1', 'claude-haiku-5-5', ${remix}, '${A}') returning id`;
+r = await as(B, TAPE(club2.id, 95396, "Fake tape")); check("members cannot write mixtapes", !!r.error, r);
+r = await as(C, TAPE(club2.id, 95396, "Fake tape")); check("non-members cannot write mixtapes", !!r.error, r);
+r = await as("service", TAPE(club2.id, 95396, "Tape one")); check("server writes a mixtape", r.rows?.length === 1, r);
+r = await as("service", TAPE(club2.id, 95396, "Tape two", true)); check("server keeps older tapes (append-only history)", r.rows?.length === 1, r);
+r = await as("service", TAPE(club2.id, 4242, "Not on the bill")); check("a tape needs the show to be in that club", !!r.error, r);
+r = await as("service", `insert into public.show_mixtapes (club_id, tmdb_id, title, tagline, tracks, input_hash, model) values ('${club2.id}', 95396, 'x', 'y', '{}', 'h', 'm')`);
+check("tracks must be a JSON array", !!r.error, r);
+r = await as(B, `select title from public.show_mixtapes where club_id = '${club2.id}' and tmdb_id = 95396 order by created_at desc, title desc`);
+check("members read their club's tapes, newest first", r.rows?.length === 2, r);
+r = await as(C, `select * from public.show_mixtapes`); check("non-members can't read any tape", r.rows?.length === 0, r);
+r = await as(null, `select * from public.show_mixtapes`); check("anon cannot read tapes", !!r.error, r);
+r = await as(B, `update public.show_mixtapes set title = 'edited' returning id`); check("members cannot edit tapes", !!r.error || r.rows?.length === 0, r);
+r = await as(A, `delete from public.show_mixtapes returning id`); check("even the host cannot delete tapes", !!r.error || r.rows?.length === 0, r);
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
