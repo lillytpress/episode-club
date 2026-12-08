@@ -347,3 +347,18 @@ html:has(dialog[open]) {
   .group:hover .poster-lift, .group:focus-within .poster-lift { animation: none; }
   .curtain-call::backdrop, .title-card-in, .beam-breathe, .fade-up-late { animation: none; }
 }
+
+/* Mixtape cassette: reels turn while a tape is recording or playing */
+@keyframes reel-spin {
+  to { transform: rotate(360deg); }
+}
+.reel {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.reel-spin {
+  animation: reel-spin 2.4s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .reel-spin { animation: none; }
+}

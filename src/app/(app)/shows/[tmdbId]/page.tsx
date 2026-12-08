@@ -8,6 +8,8 @@ import { RestoreShowButton } from "@/components/RestoreShowButton";
 import { Icon } from "@/components/Icon";
 import { Avatar } from "@/components/Avatar";
 import { LocalDate } from "@/components/LocalDate";
+import { Mixtape } from "@/components/Mixtape";
+import { REMIXES_PER_DAY, type Mixtape as Tape } from "@/lib/mixtape/mixtape";
 import {
   EpisodeTracker,
   type ClubContext,
@@ -176,6 +178,29 @@ export default async function ShowPage({
     };
   }
 
+  // Mixtape: the newest tape + remixes used in the last day. RLS: members only.
+  const now = new Date().getTime(); // for "Made by … 3 hr ago"; the client takes over after a remix
+  const [{ data: tape }, { count: remixesUsed }] = link
+    ? await Promise.all([
+        supabase
+          .from("show_mixtapes")
+          .select("id, title, tagline, tracks, created_by, created_at")
+          .eq("club_id", link.club_id)
+          .eq("tmdb_id", tmdbId)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle<Tape>(),
+        supabase
+          .from("show_mixtapes")
+          .select("id", { count: "exact" })
+          .eq("club_id", link.club_id)
+          .eq("tmdb_id", tmdbId)
+          .eq("remix", true)
+          .gte("created_at", new Date(now - 24 * 3600_000).toISOString())
+          .limit(1),
+      ])
+    : [{ data: null }, { count: 0 }];
+
   const year = show.first_air_date?.slice(0, 4);
   const today = new Date().toISOString().slice(0, 10); // passed down so server + client agree on "upcoming"
 
@@ -234,6 +259,21 @@ export default async function ShowPage({
         club={clubContext}
         today={today}
       />
+
+      {clubContext && link && (
+        <Mixtape
+          // Remount when switching clubs so state never leaks between them.
+          key={clubContext.id}
+          clubId={clubContext.id}
+          tmdbId={show.tmdb_id}
+          showName={show.name}
+          userId={userId}
+          members={clubContext.members.map((m) => ({ id: m.id, name: m.name }))}
+          initial={tape ?? null}
+          initialRemixesLeft={Math.max(0, REMIXES_PER_DAY - (remixesUsed ?? 0))}
+          now={now}
+        />
+      )}
     </>
   );
 }
