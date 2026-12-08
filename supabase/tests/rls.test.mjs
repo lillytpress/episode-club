@@ -276,5 +276,25 @@ r = await as(B, `update public.club_shows set archived_by = null where club_id =
 check("signed-in users still can't erase who removed a show", r.rows?.[0]?.archived_by === B, r);
 r = await as("service", `select public.delete_account('${C}')`); check("deleting someone in no clubs works", !r.error, r);
 
+// ── 0013 finished vs. dropped ────────────────────────────────
+// club2 now: B is host. Severance (95396) is shelved (no reason given → dropped); the seed show 1399 is on the bill.
+r = await as(B, `select shelf_reason, finished_season from public.club_shows where club_id = '${club2.id}' and tmdb_id = 95396`);
+check("shelving without a reason counts as dropped", r.rows?.[0]?.shelf_reason === "dropped" && r.rows[0].finished_season === null, r);
+r = await as(B, `update public.club_shows set shelf_reason = 'finished' where club_id = '${club2.id}' and tmdb_id = 95396 returning shelf_reason`);
+check("the reason can't be rewritten while it's on the shelf", r.rows?.[0]?.shelf_reason === "dropped", r);
+await db.exec(`update public.episodes set air_date = '2020-01-01' where tmdb_id = 1399`);
+await db.exec(`insert into public.seasons (tmdb_id, season_number) values (1399, 2) on conflict do nothing;
+  insert into public.episodes (tmdb_id, season_number, episode_number, air_date) values (1399, 2, 1, '2999-01-01') on conflict do nothing`);
+r = await as(B, `update public.club_shows set archived_at = now(), shelf_reason = 'finished', finished_season = 9 where club_id = '${club2.id}' and tmdb_id = 1399`);
+check("users can't set the finished season themselves", !!r.error, r);
+r = await as(B, `update public.club_shows set archived_at = now(), shelf_reason = 'finished' where club_id = '${club2.id}' and tmdb_id = 1399 returning shelf_reason, finished_season`);
+check("finishing records the last season that has aired (not upcoming ones)", r.rows?.[0]?.shelf_reason === "finished" && r.rows[0].finished_season === 1, r);
+r = await as(B, `update public.club_shows set archived_at = null where club_id = '${club2.id}' and tmdb_id = 1399 returning shelf_reason, finished_season`);
+check("restoring clears the reason and season", r.rows?.[0]?.shelf_reason === null && r.rows[0].finished_season === null, r);
+r = await as(B, `update public.club_shows set shelf_reason = 'finished' where club_id = '${club2.id}' and tmdb_id = 1399 returning shelf_reason`);
+check("a show on the bill can't carry a reason", r.rows?.[0]?.shelf_reason === null, r);
+r = await as(B, `update public.club_shows set archived_at = now(), shelf_reason = 'bored' where club_id = '${club2.id}' and tmdb_id = 1399`);
+check("only 'finished' or 'dropped' are allowed", !!r.error, r);
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

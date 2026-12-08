@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { importShow } from "@/lib/tmdb";
+import type { ShelfReason } from "@/lib/shelf";
 
 export type AddShowResult = { ok: true; alreadyAdded?: boolean } | { ok: false; error: string };
 
@@ -54,13 +55,23 @@ export async function addShowToClub(clubId: string, tmdbId: number): Promise<Add
 
 export type ShelfResult = { ok: true } | { ok: false; error: string };
 
-/** Moves a show to the club's "Watched together" shelf. RLS allows the host or whoever added it. */
-export async function archiveClubShow(clubId: string, tmdbId: number): Promise<ShelfResult> {
+/**
+ * Moves a show to the club's "Watched together" shelf, as finished or dropped.
+ * RLS allows the host or whoever added it.
+ */
+export async function archiveClubShow(clubId: string, tmdbId: number, reason: ShelfReason): Promise<ShelfResult> {
   if (!UUID_RE.test(clubId) || !Number.isInteger(tmdbId) || tmdbId <= 0) return { ok: false, error: "That show can't be removed." };
+  if (reason !== "finished" && reason !== "dropped") return { ok: false, error: "That show can't be removed." };
   const supabase = await createClient();
+  if (reason === "finished") {
+    // The database notes the latest aired season from the episodes cache, so make sure it's fresh
+    // (skipped if refreshed in the last day). A TMDB hiccup shouldn't block finishing.
+    await importShow(tmdbId).catch((err) => console.error("[archiveClubShow] refresh failed:", err));
+  }
   const { data, error } = await supabase
     .from("club_shows")
-    .update({ archived_at: new Date().toISOString() }) // the database stamps the real time and who did it
+    // The database stamps the real time, who did it, and (for finished shows) the season.
+    .update({ archived_at: new Date().toISOString(), shelf_reason: reason })
     .eq("club_id", clubId)
     .eq("tmdb_id", tmdbId)
     .is("archived_at", null)
@@ -89,6 +100,8 @@ export async function restoreClubShow(clubId: string, tmdbId: number): Promise<S
     if (error) console.error("[restoreClubShow] failed:", error);
     return { ok: false, error: "Only the club host can restore shows." };
   }
+  // Back for a new season? Pull in its episodes (skipped if refreshed in the last day).
+  await importShow(tmdbId).catch((err) => console.error("[restoreClubShow] refresh failed:", err));
   revalidatePath(`/clubs/${clubId}`);
   revalidatePath(`/shows/${tmdbId}`);
   return { ok: true };

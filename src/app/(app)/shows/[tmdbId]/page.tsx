@@ -9,6 +9,8 @@ import { Icon } from "@/components/Icon";
 import { Avatar } from "@/components/Avatar";
 import { LocalDate } from "@/components/LocalDate";
 import { Mixtape } from "@/components/Mixtape";
+import { WrapBanner } from "@/components/WrapBanner";
+import { everyoneCaughtUp, hasEnded, type ShelfReason } from "@/lib/shelf";
 import { REMIXES_PER_DAY, type Mixtape as Tape } from "@/lib/mixtape/mixtape";
 import {
   EpisodeTracker,
@@ -31,6 +33,7 @@ type ClubLink = {
   added_by: string | null; // null: added by someone who deleted their account
   added_at: string;
   archived_at: string | null;
+  shelf_reason: ShelfReason | null; // null: shelved before finished/dropped existed
   clubs: { id: string; name: string; emoji: string } | null;
 };
 type MemberRow = { user_id: string; role: "owner" | "member"; profiles: { display_name: string | null; avatar_emoji: string } | null };
@@ -90,7 +93,7 @@ export default async function ShowPage({
     // RLS: only clubs you're in. Newest first, so the default is the club that most recently added it.
     supabase
       .from("club_shows")
-      .select("club_id, added_by, added_at, archived_at, clubs(id, name, emoji)")
+      .select("club_id, added_by, added_at, archived_at, shelf_reason, clubs(id, name, emoji)")
       .eq("tmdb_id", tmdbId)
       .order("added_at", { ascending: false })
       .returns<ClubLink[]>(),
@@ -203,6 +206,11 @@ export default async function ShowPage({
 
   const year = show.first_air_date?.slice(0, 4);
   const today = new Date().toISOString().slice(0, 10); // passed down so server + client agree on "upcoming"
+  const ended = hasEnded(show.status);
+  // "That's a wrap": everyone in the club has logged every aired episode. Only a suggestion.
+  const caughtUp =
+    !!clubContext && !!link && !archived && everyoneCaughtUp(episodes, clubContext.members.map((m) => m.watched), today);
+  const finished = link?.shelf_reason === "finished";
 
   return (
     <>
@@ -213,7 +221,7 @@ export default async function ShowPage({
           <Poster path={show.poster_path} title={show.name} size="w185" />
         </div>
         <div className={`min-w-0 pb-1 ${canRemove ? "pr-11" : ""}`}>
-          <p className="eyebrow">{archived ? "Watched together" : "Now screening"}</p>
+          <p className="eyebrow">{!archived ? "Now screening" : finished ? "The End" : "Watched together"}</p>
           <h1 className="display mt-1.5 text-4xl text-balance">{show.name}</h1>
           {(year || show.status) && (
             <p className="mt-1 text-sm text-muted">{[year, show.status].filter(Boolean).join(" · ")}</p>
@@ -236,8 +244,9 @@ export default async function ShowPage({
 
       {archived && club && (
         <div className="mt-5 flex items-center gap-3 rounded-xl bg-coal/90 px-4 py-3 ring-1 ring-cream/10">
-          <Icon name="film" className="size-5 shrink-0 text-muted" />
+          <Icon name={finished ? "clapper" : "film"} className={`size-5 shrink-0 ${finished ? "text-amber" : "text-muted"}`} />
           <p className="min-w-0 flex-1 text-sm text-muted">
+            {finished ? "Finished! " : link?.shelf_reason === "dropped" ? "Dropped. " : ""}
             On {club.emoji} {club.name}&apos;s <span className="text-cream">Watched together</span> shelf. Your logs and
             reviews are all still here.
           </p>
@@ -247,6 +256,16 @@ export default async function ShowPage({
             </div>
           )}
         </div>
+      )}
+
+      {caughtUp && club && (
+        <WrapBanner
+          clubId={club.id}
+          tmdbId={show.tmdb_id}
+          showName={show.name}
+          ended={ended}
+          canShelve={canRemove}
+        />
       )}
 
       <EpisodeTracker
