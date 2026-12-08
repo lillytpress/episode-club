@@ -20,8 +20,9 @@ Built for my Duke ECE 386 final project. The model, data, training, and evaluati
 **[lillytpress/episode-club-ml](https://github.com/lillytpress/episode-club-ml)**.
 
 Each member is folded into the trained model from their ratings of catalog shows (ridge regression for the
-rating head, centroid for the engagement head). Shows nobody in the club has seen are then ranked by least
-misery, and every pick shows each member's predicted stars. Scoring runs inside the API route, with no paid
+rating head, centroid for the engagement head). Shows nobody in the club has seen are then ranked by the
+members' average score (average beat least misery in the project's club simulation), and every pick shows
+each member's predicted stars. Scoring runs inside the API route, with no paid
 API calls.
 
 | File | Purpose |
