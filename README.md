@@ -29,7 +29,7 @@ API calls.
 |---|---|
 | `src/lib/clubrec/clubrec.ts` | fold-in + group scoring (TypeScript port of the Python code) |
 | `src/lib/clubrec/clubrec_shows.json` | exported show parameters (from `src/foldin.py` in episode-club-ml) |
-| `src/lib/clubrec/limits.ts` | 10-min TTL cache keyed by club + ratings hash; per-user token-bucket rate limit |
+| `src/lib/clubrec/limits.ts` | 10-min TTL cache keyed by club + hash of ratings and added shows; per-user token-bucket rate limit |
 | `src/app/api/clubs/[clubId]/classic-picks/route.ts` | authenticated API route (401 signed out, 429 + `Retry-After` when rate-limited) |
 | `src/components/ClassicPicks.tsx` | UI on each club page |
 
