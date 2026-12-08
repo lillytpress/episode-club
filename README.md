@@ -20,6 +20,17 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
+## Classic TV picks (ClubRec)
+
+The "From the vault" section on each club page runs ClubRec, a recommender trained in PyTorch on Netflix
+Prize TV ratings (ECE 386 final project, `episode-club-ml` repo). Each member is folded in from their
+ratings of catalog shows, then shows are ranked by least misery. No paid API calls.
+
+- `src/lib/clubrec/clubrec.ts`: fold-in + least-misery scoring (port of the project's Python code)
+- `src/lib/clubrec/clubrec_shows.json`: exported show parameters (regenerate with `src/foldin.py` there)
+- `src/lib/clubrec/limits.ts`: TTL cache + per-user token-bucket rate limiter
+- `src/app/api/clubs/[clubId]/classic-picks/route.ts`, `src/components/ClassicPicks.tsx`
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:
