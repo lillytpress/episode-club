@@ -1,3 +1,4 @@
+// AI attribution: written with Claude Code (Claude Opus 5.5); see ATTRIBUTION.md in lillytpress/episode-club-ml.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { clubPicks, foldIn, normTitle, scoreAll, solve, type Catalog } from "./clubrec.ts";
@@ -61,4 +62,23 @@ test("unmatched modern shows are ignored, not crashed on", () => {
   const res = clubPicks(catalog, [{ id: "a", ratings: [{ name: "Severance", year: 2022, rating: 5 }] }]);
   assert.equal(res.matched.a, 0);
   assert.equal(res.picks.length, 5);
+});
+
+// Parity with the Python implementation: parity_fixture.json is written by `src/parity_fixture.py` in
+// episode-club-ml from the same clubrec_shows.json (3 clubs of real Netflix Prize users, sizes 3/4/5).
+test("matches the Python reference picks and stars on real clubs", async () => {
+  const { readFileSync } = await import("node:fs");
+  const dir = new URL(".", import.meta.url);
+  const shipped = JSON.parse(readFileSync(new URL("clubrec_shows.json", dir), "utf8")) as Catalog;
+  const fx = JSON.parse(readFileSync(new URL("parity_fixture.json", dir), "utf8"));
+  assert.equal(shipped.lambda, fx.lambda);
+  for (const club of fx.clubs) {
+    const res = clubPicks(shipped, club.members, [], fx.k);
+    assert.deepEqual(res.picks.map((p) => p.name), club.expected);
+    res.picks.forEach((p, i) => {
+      club.members.forEach((m: { id: string }, j: number) => {
+        assert.ok(Math.abs(p.stars[m.id] - club.stars[i][j]) <= 0.1 + 1e-9, `${p.name} stars for ${m.id}`);
+      });
+    });
+  }
 });

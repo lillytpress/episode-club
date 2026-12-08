@@ -1,3 +1,4 @@
+// AI attribution: written with Claude Code (Claude Opus 5.5); see ATTRIBUTION.md in lillytpress/episode-club-ml.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { hashKey, RateLimiter, TtlCache } from "./limits.ts";

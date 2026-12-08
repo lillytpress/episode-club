@@ -195,6 +195,7 @@ export default async function ClubHomePage({
         </section>
       )}
 
+      {/* Classic TV picks (ClubRec, ECE 386 final project). AI attribution: written with Claude Code (Claude Opus 5.5). */}
       {shows.length > 0 && (
         <section className="mt-10">
           <SectionHeader eyebrow="From the vault" icon="film" title="Classic TV picks" />

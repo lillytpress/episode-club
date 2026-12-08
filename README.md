@@ -1,47 +1,58 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Episode Club
 
-## Getting Started
+A TV-watching club for friends, like a book club for shows. Live at **https://episodeclub.vercel.app**.
 
-First, run the development server:
+Members join a club, track episodes, rate and review shows, discuss them, and get picks for what the club
+should watch next: from **Claude Haiku** ("What should we watch next?") and from **ClubRec**, a recommender
+trained on Netflix Prize TV ratings ("From the vault: Classic TV picks").
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
-
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
-
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Features
+- Accounts and profiles (Supabase Auth); clubs with invite links and row-level security on all club data
+- Show search and posters via TMDB; episode progress tracking; ratings and reviews
+- **What should we watch next?**: Claude Haiku 5.5 with structured outputs, using the club's ratings
+  (per-club 60 s cooldown, saved picks)
+- **From the vault: Classic TV picks** (ClubRec): see below
+- Discussion questions and Spotify mixtapes for shows
 
 ## Classic TV picks (ClubRec)
 
-The "From the vault" section on each club page runs ClubRec, a recommender trained in PyTorch on Netflix
-Prize TV ratings (ECE 386 final project, `episode-club-ml` repo). Each member is folded in from their
-ratings of catalog shows, then shows are ranked by least misery. No paid API calls.
+Built for my Duke ECE 386 final project. The model, data, training, and evaluation live in
+**[lillytpress/episode-club-ml](https://github.com/lillytpress/episode-club-ml)**.
 
-- `src/lib/clubrec/clubrec.ts`: fold-in + least-misery scoring (port of the project's Python code)
-- `src/lib/clubrec/clubrec_shows.json`: exported show parameters (regenerate with `src/foldin.py` there)
-- `src/lib/clubrec/limits.ts`: TTL cache + per-user token-bucket rate limiter
-- `src/app/api/clubs/[clubId]/classic-picks/route.ts`, `src/components/ClassicPicks.tsx`
+Each member is folded into the trained model from their ratings of catalog shows (ridge regression for the
+rating head, centroid for the engagement head). Shows nobody in the club has seen are then ranked by least
+misery, and every pick shows each member's predicted stars. Scoring runs inside the API route, with no paid
+API calls.
 
-## Learn More
+| File | Purpose |
+|---|---|
+| `src/lib/clubrec/clubrec.ts` | fold-in + group scoring (TypeScript port of the Python code) |
+| `src/lib/clubrec/clubrec_shows.json` | exported show parameters (from `src/foldin.py` in episode-club-ml) |
+| `src/lib/clubrec/limits.ts` | 10-min TTL cache keyed by club + ratings hash; per-user token-bucket rate limit |
+| `src/app/api/clubs/[clubId]/classic-picks/route.ts` | authenticated API route (401 signed out, 429 + `Retry-After` when rate-limited) |
+| `src/components/ClassicPicks.tsx` | UI on each club page |
 
-To learn more about Next.js, take a look at the following resources:
+## Running locally
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+npm install
+cp .env.example .env.local   # fill in the keys below
+npm run dev                  # http://localhost:3000
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Environment: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`,
+`TMDB_READ_TOKEN`, `ANTHROPIC_API_KEY`, and optionally `SPOTIFY_CLIENT_ID` / `SPOTIFY_CLIENT_SECRET` for
+mixtapes. Database schema: `supabase/migrations/`.
 
-## Deploy on Vercel
+## Tests
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```bash
+npm run test:unit    # unit tests, including src/lib/clubrec/*.test.ts
+npm run typecheck
+npm run lint
+npm run test:db      # row-level-security policy tests
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Stack
+Next.js 16 (App Router), React 19, Tailwind CSS 4, Supabase (Postgres + Auth + RLS), Anthropic TypeScript SDK,
+Zod, TMDB API. Deployed on Vercel.
