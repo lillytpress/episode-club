@@ -12,6 +12,7 @@ import { BackLink, SectionHeader } from "@/components/SectionHeader";
 import { RestoreShowButton } from "@/components/RestoreShowButton";
 import { AdderBadge } from "@/components/AdderBadge";
 import { WatchNext, type SavedWatchNext } from "@/components/WatchNext";
+import { ClassicPicks } from "@/components/ClassicPicks";
 import { ClubNameEditor } from "@/components/ClubNameEditor";
 import { LocalDate } from "@/components/LocalDate";
 import { getSeasonStatus } from "@/lib/tmdb";
@@ -190,6 +191,21 @@ export default async function ClubHomePage({
             }))}
             onBill={shows.map((s) => s.tmdb_id)}
             now={renderedAt}
+          />
+        </section>
+      )}
+
+      {shows.length > 0 && (
+        <section className="mt-10">
+          <SectionHeader eyebrow="From the vault" icon="film" title="Classic TV picks" />
+          <ClassicPicks
+            clubId={club.id}
+            members={club.club_members.map((m) => ({
+              id: m.user_id,
+              name: m.profiles?.display_name ?? "New friend",
+              avatar: m.profiles?.avatar_emoji ?? null,
+            }))}
+            onBill={shows.map((s) => s.tmdb_id)}
           />
         </section>
       )}
