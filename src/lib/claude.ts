@@ -3,6 +3,8 @@ import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 import type { RawWatchNext } from "./watch-next";
+import { ASK_FOR, type MixtapeInput, type RawMixtape } from "./mixtape/mixtape";
+import { MIXTAPE_SYSTEM } from "./mixtape/prompt";
 
 /** Current Claude Haiku (see the Anthropic models overview). */
 export const WATCH_NEXT_MODEL = "claude-haiku-5-5";
@@ -208,4 +210,68 @@ export async function askClaudeForDiscussionQuestions(input: DiscussionInput): P
     throw new WatchNextError("Claude's questions came back garbled. Try again.", 502);
   }
   return questions;
+}
+
+// ── Show Mixtape ─────────────────────────────────────────────────────
+
+export const MIXTAPE_MODEL = "claude-haiku-5-5";
+
+const MixtapeSchema = z.object({
+  title: z.string().describe("Short, evocative mixtape title, 2 to 6 words. No character names."),
+  tagline: z.string().describe("One line under 15 words about the tape's feeling. No character names or plot."),
+  songs: z
+    .array(
+      z.object({
+        title: z.string().describe("Exact song title as released."),
+        artist: z.string().describe("Main artist as credited on streaming services."),
+        reason: z.string().describe("Under 15 words, only about mood, sound or feel. No names or plot."),
+      }),
+    )
+    .describe(`Exactly ${ASK_FOR} songs, in playlist order.`),
+});
+
+/**
+ * Asks Claude for a vibe playlist. The system prompt (rules + example playlists) is static and
+ * marked for prompt caching; the show and anything to avoid go in the user message.
+ */
+export async function askClaudeForMixtape(
+  input: MixtapeInput,
+  previous: { title: string; songs: string[] } | null = null,
+): Promise<RawMixtape> {
+  const client = makeClient("mixtape", "The mixtape helper isn't set up yet. Ask whoever runs the app to add an API key.");
+  const extra = previous
+    ? `\n\nThis is a remix. The club's current tape is called "${previous.title}" and has these songs. Make a fresh one with a different title and different picks:\n${previous.songs.map((s) => `- ${s}`).join("\n")}`
+    : "";
+
+  let response;
+  try {
+    response = await client.messages.parse({
+      model: MIXTAPE_MODEL,
+      max_tokens: 16000,
+      output_config: { effort: "medium", format: zodOutputFormat(MixtapeSchema) },
+      system: [{ type: "text", text: MIXTAPE_SYSTEM, cache_control: { type: "ephemeral" } }],
+      messages: [
+        {
+          role: "user",
+          content: `<show>\n${JSON.stringify(input)}\n</show>\n\nMake the mixtape for this show.${extra}`,
+        },
+      ],
+    });
+  } catch (err) {
+    throw friendlyApiError(err, "mixtape", "Something went wrong making the mixtape. Try again?");
+  }
+
+  const u = response.usage;
+  console.info(
+    `[mixtape] tokens in=${u.input_tokens} cache_read=${u.cache_read_input_tokens ?? 0} cache_write=${u.cache_creation_input_tokens ?? 0} out=${u.output_tokens}`,
+  );
+  if (response.stop_reason === "refusal") {
+    console.error("[mixtape] refusal:", response.stop_details);
+    throw new WatchNextError("Claude couldn't make a tape for this one. Try again later.", 502);
+  }
+  if (!response.parsed_output) {
+    console.error("[mixtape] no parsed output; stop_reason:", response.stop_reason);
+    throw new WatchNextError("The mixtape came back garbled. Try again.", 502);
+  }
+  return response.parsed_output;
 }

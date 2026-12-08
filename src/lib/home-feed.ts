@@ -11,7 +11,7 @@ export type HomeClub = {
   name: string;
   members: { id: string; name: string; joinedAt: string }[];
   /** Shows still on the bill (not archived), newest first. */
-  shows: { tmdbId: number; name: string; addedBy: string; addedAt: string }[];
+  shows: { tmdbId: number; name: string; addedBy: string | null; addedAt: string }[];
 };
 
 export type HomeWatch = EpisodeRef & {
@@ -175,7 +175,7 @@ export type FeedEvent =
   /** `count` > 1 means a sitting: several episodes of one show logged within a few hours, `episode` the furthest. */
   | { kind: "logged"; at: string; userId: string; tmdbId: number; clubId: string; episode: EpisodeRef; count: number }
   | { kind: "caught-up"; at: string; userId: string; tmdbId: number; clubId: string; episode: EpisodeRef; count: number }
-  | { kind: "added"; at: string; userId: string; tmdbId: number; clubId: string }
+  | { kind: "added"; at: string; userId: string | null; tmdbId: number; clubId: string } // null: deleted account
   | { kind: "joined"; at: string; userId: string; clubId: string };
 
 /**

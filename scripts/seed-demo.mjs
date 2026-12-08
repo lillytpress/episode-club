@@ -6,10 +6,12 @@
 //   npm run seed:demo -- --yes     → applies without the prompt (still prints the plan first)
 //
 // Scope: it only touches these two users' profiles, this one club, its club_shows rows, the two users'
-// episode logs for the 3 demo shows, and this club's cached AI results. It never deletes or changes anything else.
+// episode logs for the 3 demo shows, this club's cached AI results, and this club's mixtapes for the 3 demo
+// shows (Severance gets a fixed, pre-made tape: no API calls). It never deletes or changes anything else.
 
 import { createClient } from "@supabase/supabase-js";
 import { createInterface } from "node:readline/promises";
+import { SEVERANCE_MIXTAPE } from "./demo-mixtape.mjs";
 
 const args = new Set(process.argv.slice(2));
 const DRY_RUN = args.has("--dry-run");
@@ -47,6 +49,7 @@ const LOGS = [
 ];
 const ADDED_HOURS_AGO = 130; // shows newly added to the bill are backdated to before the first log
 const DISCUSSION_TO_CLEAR = { show: MAD_MEN, season: 1, ep: 3 };
+const MIXTAPE_HOURS_AGO = 20; // Lilly made the Severance tape yesterday; Mad Men and The Sopranos start blank
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -166,10 +169,15 @@ async function buildPlan() {
     "Reading cached watch-next result",
   );
 
+  const mixtapes = must(
+    await db.from("show_mixtapes").select("tmdb_id, title").eq("club_id", club.id).in("tmdb_id", showIds),
+    "Reading the club's mixtapes",
+  );
+
   return {
     lilly, jackson, club, memberCount, userIds, showIds,
     toAdd, toRestore, toArchive, existingWatches, existingReviews,
-    hasDiscussion: discussion.length > 0, hasRecommendation: recommendation.length > 0,
+    hasDiscussion: discussion.length > 0, hasRecommendation: recommendation.length > 0, mixtapes,
   };
 }
 
@@ -223,6 +231,19 @@ function printPlan(p) {
   console.log("\nCached AI results for this club");
   line(`Mad Men S1E3 discussion questions: ${p.hasDiscussion ? "delete" : "none cached"}`);
   line(`"What should we watch next?":      ${p.hasRecommendation ? "delete" : "none cached"}`);
+
+  console.log("\nMixtapes (Mad Men, Severance, The Sopranos)");
+  if (p.mixtapes.length) {
+    line(`Delete ${p.mixtapes.length} existing tape(s), remixes included:`);
+    for (const s of SHOWS) {
+      const tapes = p.mixtapes.filter((m) => m.tmdb_id === s.tmdbId);
+      if (tapes.length) line(`  ${s.name.padEnd(14)} ${tapes.map((m) => `"${m.title}"`).join(", ")}`);
+    }
+  } else {
+    line("No existing tapes to delete.");
+  }
+  line(`Add the saved Severance tape "${SEVERANCE_MIXTAPE.title}" (${SEVERANCE_MIXTAPE.tracks.length} songs), made by Lilly ${ago(MIXTAPE_HOURS_AGO)}`);
+  line("Mad Men and The Sopranos: blank, so you can make one live");
   console.log("");
 }
 
@@ -311,6 +332,28 @@ async function apply(p) {
   );
   must(await db.from("club_recommendations").delete().eq("club_id", p.club.id), "Clearing watch-next result");
   step("Cleared cached discussion questions and watch-next result");
+
+  // Remixes count against the 3-a-day limit, so clearing them gives the demo all 3 back.
+  must(
+    await db.from("show_mixtapes").delete().eq("club_id", p.club.id).in("tmdb_id", p.showIds),
+    "Clearing old mixtapes",
+  );
+  must(
+    await db.from("show_mixtapes").insert({
+      club_id: p.club.id,
+      tmdb_id: SEVERANCE.tmdbId,
+      title: SEVERANCE_MIXTAPE.title,
+      tagline: SEVERANCE_MIXTAPE.tagline,
+      tracks: SEVERANCE_MIXTAPE.tracks,
+      input_hash: SEVERANCE_MIXTAPE.inputHash,
+      model: SEVERANCE_MIXTAPE.model,
+      remix: false,
+      created_by: p.lilly.id,
+      created_at: isoHoursAgo(MIXTAPE_HOURS_AGO, now),
+    }),
+    "Adding the Severance mixtape",
+  );
+  step(`Cleared ${p.mixtapes.length} old tape(s), added the Severance mixtape "${SEVERANCE_MIXTAPE.title}"`);
 }
 
 // ─── Main ───────────────────────────────────────────────────────────────────

@@ -9,7 +9,7 @@
     "lint": "eslint",
     "test:db": "node supabase/tests/rls.test.mjs",
     "typecheck": "tsc --noEmit",
-    "test:unit": "node --test src/lib/tmdb-map.test.ts src/lib/progress.test.ts src/lib/watch-next.test.ts src/lib/home-feed.test.ts",
+    "test:unit": "node --test src/lib/tmdb-map.test.ts src/lib/progress.test.ts src/lib/watch-next.test.ts src/lib/home-feed.test.ts src/lib/mixtape/examples/examples.test.ts src/lib/mixtape/spotify-match.test.ts src/lib/account.test.ts src/lib/mixtape/mixtape.test.ts",
     "seed:demo": "node --env-file=.env.local scripts/seed-demo.mjs"
   },
   "dependencies": {

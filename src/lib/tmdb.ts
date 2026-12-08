@@ -87,3 +87,34 @@ export async function importShow(tmdbId: number) {
   await write("episodes", seasons.flatMap((s) => mapEpisodes(tmdbId, s)), "tmdb_id,season_number,episode_number");
   await write("shows", [show], "tmdb_id");
 }
+
+type TmdbMixtapeDetails = {
+  name: string;
+  overview?: string;
+  genres?: { name: string }[];
+  first_air_date?: string | null;
+  last_air_date?: string | null;
+  in_production?: boolean;
+  aggregate_credits?: { cast?: { order?: number; roles?: { character?: string }[] }[] };
+};
+
+/** How many top-billed cast members' character names the mixtape spoiler filter blocks. */
+const MIXTAPE_CAST = 40;
+
+/**
+ * Series-level facts for Show Mixtape (no season or episode data) plus top-billed character names
+ * for the server-side spoiler filter. One TMDB call, cached for a day.
+ */
+export async function getShowForMixtape(tmdbId: number) {
+  const d = await tmdbFetch<TmdbMixtapeDetails>(`/tv/${tmdbId}`, { append_to_response: "aggregate_credits" }, CACHE_HOURS * 3600);
+  const cast = [...(d.aggregate_credits?.cast ?? [])].sort((a, b) => (a.order ?? 999) - (b.order ?? 999)).slice(0, MIXTAPE_CAST);
+  return {
+    name: d.name,
+    overview: d.overview?.trim() || null,
+    genres: (d.genres ?? []).map((g) => g.name).filter(Boolean),
+    firstAirDate: d.first_air_date || null,
+    lastAirDate: d.last_air_date || null,
+    ongoing: !!d.in_production,
+    characters: cast.flatMap((c) => (c.roles ?? []).map((r) => r.character ?? "")).filter(Boolean),
+  };
+}

@@ -4,10 +4,37 @@ import { ProfileForm } from "@/components/ProfileForm";
 import { Notice } from "@/components/FormError";
 import { Icon } from "@/components/Icon";
 import { Avatar } from "@/components/Avatar";
+import { DeleteAccount } from "@/components/DeleteAccount";
+import { planHostedClubs } from "@/lib/account";
+
+type HostedRow = {
+  clubs: {
+    id: string;
+    name: string;
+    emoji: string;
+    club_members: { user_id: string; joined_at: string; profiles: { display_name: string | null } | null }[];
+  } | null;
+};
 
 export default async function ProfilePage({ searchParams }: { searchParams: Promise<{ password?: string }> }) {
   const { password } = await searchParams;
-  const { profile, email } = await requireProfile();
+  const { supabase, userId, profile, email } = await requireProfile();
+
+  // Clubs you host, with their members, so the delete sheet can say who takes over (migration 0012).
+  const { data: hosted } = await supabase
+    .from("club_members")
+    .select("clubs(id, name, emoji, club_members(user_id, joined_at, profiles(display_name)))")
+    .eq("user_id", userId)
+    .eq("role", "owner")
+    .returns<HostedRow[]>();
+  const hostedClubs = planHostedClubs(
+    userId,
+    (hosted ?? []).flatMap(({ clubs: c }) =>
+      c
+        ? [{ ...c, members: c.club_members.map((m) => ({ user_id: m.user_id, joined_at: m.joined_at, name: m.profiles?.display_name ?? null })) }]
+        : [],
+    ),
+  );
 
   return (
     <>
@@ -54,6 +81,9 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
       <p className="mt-8 text-center text-sm">
         <Link href="/about" className="text-muted underline underline-offset-4">About &amp; credits</Link>
       </p>
+      <div className="mt-3 text-center">
+        <DeleteAccount hostedClubs={hostedClubs} />
+      </div>
     </>
   );
 }

@@ -11,7 +11,7 @@ type ClubRow = {
   club_members: { user_id: string; joined_at: string; profiles: Profile }[];
   club_shows: {
     tmdb_id: number;
-    added_by: string;
+    added_by: string | null; // null: added by someone who deleted their account
     added_at: string;
     archived_at: string | null;
     shows: { name: string; poster_path: string | null } | null;

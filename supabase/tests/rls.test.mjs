@@ -228,5 +228,53 @@ check("members still see archived shows (for the shelf)", r.rows?.[0]?.archived 
 r = await as(B, `update public.club_shows set added_by = '${B}' where club_id = '${club2.id}' and tmdb_id = 95396`); check("nobody can rewrite who added a show", !!r.error, r);
 r = await as(A, `delete from public.club_shows where club_id = '${club2.id}' returning tmdb_id`); check("shows can't be deleted, only archived", !!r.error || r.rows?.length === 0, r);
 
+// ── 0011 show mixtapes ───────────────────────────────────────
+// club2 = A (host) + B, with Severance (95396) on the bill. C is in no club with them.
+const TAPE = (club, tmdb, title, remix = false) =>
+  `insert into public.show_mixtapes (club_id, tmdb_id, title, tagline, tracks, input_hash, model, remix, created_by)
+   values ('${club}', ${tmdb}, '${title}', 'A tagline', '[]', 'hash1', 'claude-haiku-5-5', ${remix}, '${A}') returning id`;
+r = await as(B, TAPE(club2.id, 95396, "Fake tape")); check("members cannot write mixtapes", !!r.error, r);
+r = await as(C, TAPE(club2.id, 95396, "Fake tape")); check("non-members cannot write mixtapes", !!r.error, r);
+r = await as("service", TAPE(club2.id, 95396, "Tape one")); check("server writes a mixtape", r.rows?.length === 1, r);
+r = await as("service", TAPE(club2.id, 95396, "Tape two", true)); check("server keeps older tapes (append-only history)", r.rows?.length === 1, r);
+r = await as("service", TAPE(club2.id, 4242, "Not on the bill")); check("a tape needs the show to be in that club", !!r.error, r);
+r = await as("service", `insert into public.show_mixtapes (club_id, tmdb_id, title, tagline, tracks, input_hash, model) values ('${club2.id}', 95396, 'x', 'y', '{}', 'h', 'm')`);
+check("tracks must be a JSON array", !!r.error, r);
+r = await as(B, `select title from public.show_mixtapes where club_id = '${club2.id}' and tmdb_id = 95396 order by created_at desc, title desc`);
+check("members read their club's tapes, newest first", r.rows?.length === 2, r);
+r = await as(C, `select * from public.show_mixtapes`); check("non-members can't read any tape", r.rows?.length === 0, r);
+r = await as(null, `select * from public.show_mixtapes`); check("anon cannot read tapes", !!r.error, r);
+r = await as(B, `update public.show_mixtapes set title = 'edited' returning id`); check("members cannot edit tapes", !!r.error || r.rows?.length === 0, r);
+r = await as(A, `delete from public.show_mixtapes returning id`); check("even the host cannot delete tapes", !!r.error || r.rows?.length === 0, r);
+
+// ── 0012 delete account ──────────────────────────────────────
+// State now: `club` has only A (host). `club2` has A (host, joined first) + B; A added Severance to it,
+// B added the seed show. A and B both have logs + reviews on Severance; A made the mixtapes above.
+r = await as(A, `select public.delete_account('${A}')`); check("users can't call delete_account directly", !!r.error, r);
+r = await as(B, `select public.delete_account('${A}')`); check("…nor delete someone else", !!r.error, r);
+const bLogsBefore = (await db.query(`select count(*)::int n from public.episode_watches where user_id = '${B}'`)).rows[0].n;
+const bReviewsBefore = (await db.query(`select count(*)::int n from public.episode_reviews where user_id = '${B}'`)).rows[0].n;
+
+r = await as("service", `select public.delete_account('${A}')`); check("server deletes A's account", !r.error, r);
+r = await db.query(`select (select count(*) from auth.users where id = '${A}')::int u, (select count(*) from public.profiles where id = '${A}')::int p`);
+check("auth user and profile are gone", r.rows[0].u === 0 && r.rows[0].p === 0, r.rows);
+r = await db.query(`select (select count(*) from public.episode_watches where user_id = '${A}')::int w, (select count(*) from public.episode_reviews where user_id = '${A}')::int rv, (select count(*) from public.club_members where user_id = '${A}')::int m`);
+check("A's logs, reviews and memberships are gone", r.rows[0].w === 0 && r.rows[0].rv === 0 && r.rows[0].m === 0, r.rows);
+r = await db.query(`select count(*)::int n from public.clubs where id = '${club.id}'`); check("a club A was alone in is deleted", r.rows[0].n === 0, r.rows);
+r = await as(B, `select c.created_by, m.role from public.clubs c join public.club_members m on m.club_id = c.id and m.user_id = '${B}' where c.id = '${club2.id}'`);
+check("a shared club survives and B becomes host", r.rows?.[0]?.role === "owner" && r.rows[0].created_by === null, r);
+r = await as(B, `select tmdb_id, added_by from public.club_shows where club_id = '${club2.id}' order by tmdb_id`);
+check("shows A added stay on the bill (credited to nobody); B's keep B", JSON.stringify(r.rows?.map((x) => [x.tmdb_id, x.added_by])) === JSON.stringify([[1399, B], [95396, null]]), r);
+r = await db.query(`select (select count(*) from public.episode_watches where user_id = '${B}')::int w, (select count(*) from public.episode_reviews where user_id = '${B}')::int rv`);
+check("B's logs and reviews are untouched", r.rows[0].w === bLogsBefore && r.rows[0].rv === bReviewsBefore, { before: [bLogsBefore, bReviewsBefore], after: r.rows });
+r = await as(B, `select count(*)::int n, count(created_by)::int credited from public.show_mixtapes where club_id = '${club2.id}'`);
+check("the club keeps A's mixtapes (uncredited)", r.rows?.[0]?.n === 2 && r.rows[0].credited === 0, r);
+r = await as(B, `update public.club_shows set archived_at = null where club_id = '${club2.id}' and tmdb_id = 95396 returning tmdb_id`);
+check("new host B can restore shows", r.rows?.length === 1, r);
+await as(B, `update public.club_shows set archived_at = now() where club_id = '${club2.id}' and tmdb_id = 95396`);
+r = await as(B, `update public.club_shows set archived_by = null where club_id = '${club2.id}' and tmdb_id = 95396 returning archived_by`);
+check("signed-in users still can't erase who removed a show", r.rows?.[0]?.archived_by === B, r);
+r = await as("service", `select public.delete_account('${C}')`); check("deleting someone in no clubs works", !r.error, r);
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

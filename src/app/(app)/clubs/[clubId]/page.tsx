@@ -30,7 +30,7 @@ type Club = {
 
 type ClubShow = {
   tmdb_id: number;
-  added_by: string;
+  added_by: string | null; // null: added by someone who deleted their account
   archived_at: string | null;
   archived_by: string | null;
   shows: { name: string; poster_path: string | null; number_of_seasons: number; number_of_episodes: number } | null;
@@ -140,7 +140,10 @@ export default async function ClubHomePage({
             {shows.map(({ tmdb_id, added_by, shows: show }) =>
               show ? (
                 <li key={tmdb_id} className="group relative">
-                  <AdderBadge name={nameOf(added_by)!} avatar={memberById.get(added_by)?.avatar_emoji ?? null} />
+                  <AdderBadge
+                    name={nameOf(added_by) ?? "a former member"}
+                    avatar={added_by ? (memberById.get(added_by)?.avatar_emoji ?? null) : null}
+                  />
                   <Link href={`/shows/${tmdb_id}?club=${club.id}`} className="block rounded-lg outline-none">
                     <Poster path={show.poster_path} title={show.name} />
                     <p className="mt-2.5 line-clamp-2 text-sm font-semibold leading-snug">{show.name}</p>
