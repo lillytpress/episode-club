@@ -13,6 +13,9 @@ import { RestoreShowButton } from "@/components/RestoreShowButton";
 import { AdderBadge } from "@/components/AdderBadge";
 import { WatchNext, type SavedWatchNext } from "@/components/WatchNext";
 import { ClubNameEditor } from "@/components/ClubNameEditor";
+import { LocalDate } from "@/components/LocalDate";
+import { getSeasonStatus } from "@/lib/tmdb";
+import { averageRating, newSeasonSince, type NewSeason, type ShelfReason } from "@/lib/shelf";
 
 type Member = {
   user_id: string;
@@ -33,6 +36,8 @@ type ClubShow = {
   added_by: string | null; // null: added by someone who deleted their account
   archived_at: string | null;
   archived_by: string | null;
+  shelf_reason: ShelfReason | null; // null: shelved before finished/dropped existed ("Removed")
+  finished_season: number | null;
   shows: { name: string; poster_path: string | null; number_of_seasons: number; number_of_episodes: number } | null;
 };
 
@@ -62,7 +67,7 @@ export default async function ClubHomePage({
 
   const { data: showRows } = await supabase
     .from("club_shows")
-    .select("tmdb_id, added_by, archived_at, archived_by, shows(name, poster_path, number_of_seasons, number_of_episodes)")
+    .select("tmdb_id, added_by, archived_at, archived_by, shelf_reason, finished_season, shows(name, poster_path, number_of_seasons, number_of_episodes)")
     .eq("club_id", club.id)
     .order("added_at", { ascending: false })
     .returns<ClubShow[]>();
@@ -71,6 +76,20 @@ export default async function ClubHomePage({
   const shelf = (showRows ?? [])
     .filter((s) => s.archived_at)
     .sort((a, b) => b.archived_at!.localeCompare(a.archived_at!));
+
+  // Finished shows: the club's average rating, and whether a new season has come out since.
+  const finishedShelf = shelf.filter((s) => s.shelf_reason === "finished");
+  const memberIds = club.club_members.map((m) => m.user_id);
+  const [ratingRows, seasonStatuses] = await Promise.all([
+    finishedShelf.length ? readRatings(supabase, memberIds, finishedShelf.map((s) => s.tmdb_id)) : [],
+    Promise.all(finishedShelf.map((s) => getSeasonStatus(s.tmdb_id))), // cached 12h; null if TMDB fails
+  ]);
+  const shelfAverage = new Map(
+    finishedShelf.map((s) => [s.tmdb_id, averageRating(ratingRows.filter((r) => r.tmdb_id === s.tmdb_id).map((r) => r.rating))]),
+  );
+  const newSeason = new Map<number, NewSeason | null>(
+    finishedShelf.map((s, i) => [s.tmdb_id, newSeasonSince(s.finished_season, seasonStatuses[i])]),
+  );
 
   // Saved AI picks (RLS: members only). Generated on demand via the Refresh button, never on page load.
   const { data: savedPicks } = await supabase
@@ -213,33 +232,108 @@ export default async function ClubHomePage({
         <section className="mt-12">
           <SectionHeader eyebrow="The archive" icon="film" title="Watched together" />
           <p className="-mt-2 mb-4 text-sm text-muted">
-            Off the bill, but every log, rating and review is still here.
+            Finished and dropped shows. Every log, rating and review is still here.
             {!isHost && " Only the host can bring a show back."}
           </p>
           <ul className="grid grid-cols-3 gap-x-3 gap-y-5">
-            {shelf.map(({ tmdb_id, archived_by, shows: show }) =>
-              show ? (
+            {shelf.map(({ tmdb_id, archived_at, archived_by, shelf_reason, shows: show }) => {
+              if (!show) return null;
+              const finished = shelf_reason === "finished";
+              const fresh = newSeason.get(tmdb_id);
+              const avg = shelfAverage.get(tmdb_id);
+              return (
                 <li key={tmdb_id} className="group">
                   <Link href={`/shows/${tmdb_id}?club=${club.id}`} className="block rounded-lg outline-none">
-                    <div className="opacity-75 grayscale-[35%] transition group-hover:opacity-100 group-hover:grayscale-0">
-                      <Poster path={show.poster_path} title={show.name} size="w185" />
+                    <div className="relative">
+                      <div
+                        className={
+                          finished
+                            ? "transition group-hover:brightness-110"
+                            : "opacity-75 grayscale-[35%] transition group-hover:opacity-100 group-hover:grayscale-0"
+                        }
+                      >
+                        <Poster path={show.poster_path} title={show.name} size="w185" />
+                      </div>
+                      {finished && (
+                        <span
+                          aria-hidden
+                          className="display pointer-events-none absolute right-1.5 bottom-2 left-1.5 -rotate-6 rounded-sm border-2 border-amber bg-ink/80 py-0.5 text-center text-sm tracking-[0.15em] text-amber shadow-[0_0_14px_rgb(242_181_68/0.35)]"
+                        >
+                          The End
+                        </span>
+                      )}
+                      {fresh && (
+                        <span className="absolute top-1.5 left-1.5 rounded-full bg-seat px-2 py-0.5 text-[0.6rem] font-bold tracking-wider text-cream uppercase shadow-card">
+                          {fresh.aired ? "New season" : `S${fresh.season} coming`}
+                        </span>
+                      )}
                     </div>
-                    <p className="mt-2 line-clamp-2 text-xs font-semibold leading-snug text-cream/85">{show.name}</p>
+                    <p className="mt-2 line-clamp-2 text-xs font-semibold leading-snug text-cream/85">
+                      {show.name}
+                      {finished && <span className="sr-only"> (finished)</span>}
+                    </p>
                   </Link>
                   <p className="mt-0.5 truncate text-[0.7rem] text-cream/55">
-                    {archived_by ? `Removed by ${nameOf(archived_by)}` : "Removed"}
+                    {finished ? (
+                      <>
+                        Finished <LocalDate iso={archived_at!} />
+                      </>
+                    ) : (
+                      `${shelf_reason === "dropped" ? "Dropped" : "Removed"}${archived_by ? ` by ${nameOf(archived_by)}` : ""}`
+                    )}
                   </p>
+                  {finished && avg != null && (
+                    <p className="truncate text-[0.7rem] text-cream/55">
+                      <span className="text-amber">★ {avg.toFixed(1)}</span> club avg
+                    </p>
+                  )}
+                  {fresh && !fresh.aired && fresh.airDate && (
+                    <p className="truncate text-[0.7rem] text-cream/55">
+                      Back <LocalDate iso={`${fresh.airDate}T12:00:00Z`} />
+                    </p>
+                  )}
                   {isHost && (
                     <div className="mt-2">
-                      <RestoreShowButton clubId={club.id} tmdbId={tmdb_id} />
+                      <RestoreShowButton clubId={club.id} tmdbId={tmdb_id} label={fresh?.aired ? "Bring it back" : "Restore"} />
                     </div>
                   )}
                 </li>
-              ) : null,
-            )}
+              );
+            })}
           </ul>
         </section>
       )}
     </>
   );
+}
+
+type RatingRow = { tmdb_id: number; rating: number | null };
+
+/** Club members' episode ratings for these shows (RLS: only the reviews you've unlocked), in pages. */
+async function readRatings(
+  supabase: Awaited<ReturnType<typeof requireProfile>>["supabase"],
+  memberIds: string[],
+  tmdbIds: number[],
+): Promise<RatingRow[]> {
+  const rows: RatingRow[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await supabase
+      .from("episode_reviews")
+      .select("tmdb_id, rating")
+      .in("user_id", memberIds)
+      .in("tmdb_id", tmdbIds)
+      .not("rating", "is", null)
+      .order("tmdb_id")
+      .order("user_id")
+      .order("season_number")
+      .order("episode_number")
+      .range(from, from + 999)
+      .returns<RatingRow[]>();
+    if (error) {
+      console.error("[club page] ratings:", error);
+      return rows; // the average is a nice-to-have
+    }
+    rows.push(...(data ?? []));
+    if (!data || data.length < 1000) return rows;
+  }
 }

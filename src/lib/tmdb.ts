@@ -10,6 +10,7 @@ import {
   type TmdbSeasonDetails,
   type TmdbShowDetails,
 } from "./tmdb-map";
+import type { SeasonStatus } from "./shelf";
 
 const TMDB_API = "https://api.themoviedb.org/3";
 const CACHE_HOURS = 24;
@@ -117,4 +118,27 @@ export async function getShowForMixtape(tmdbId: number) {
     ongoing: !!d.in_production,
     characters: cast.flatMap((c) => (c.roles ?? []).map((r) => r.character ?? "")).filter(Boolean),
   };
+}
+
+type TmdbSeasonStatus = {
+  last_episode_to_air?: { season_number?: number } | null;
+  next_episode_to_air?: { season_number?: number; air_date?: string | null } | null;
+};
+
+/**
+ * For finished shows on the shelf: the latest season that has aired and the next episode coming, so
+ * the club page can flag a new season. One small TMDB call, cached for 12 hours. Null if TMDB fails.
+ */
+export async function getSeasonStatus(tmdbId: number): Promise<SeasonStatus | null> {
+  try {
+    const d = await tmdbFetch<TmdbSeasonStatus>(`/tv/${tmdbId}`, {}, 12 * 3600);
+    const next = d.next_episode_to_air;
+    return {
+      lastAiredSeason: d.last_episode_to_air?.season_number ?? null,
+      next: next?.season_number != null ? { season: next.season_number, airDate: next.air_date || null } : null,
+    };
+  } catch (err) {
+    console.error(`[getSeasonStatus] ${tmdbId}:`, err);
+    return null;
+  }
 }
